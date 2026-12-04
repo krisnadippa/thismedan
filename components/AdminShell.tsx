@@ -219,11 +219,16 @@ export function AdminShell({
               )}
             </button>
 
-            <div className="hidden sm:flex items-center gap-2 pl-2 border-l-2 border-[#111111]">
-              <div className="w-9 h-9 bg-[#F4C430] border-2 border-[#111111] shadow-[2px_2px_0px_#111111] flex items-center justify-center font-black text-xs">
-                KM
-              </div>
-            </div>
+            <button
+              type="button"
+              onClick={async () => {
+                await fetch("/api/auth/logout", { method: "POST" });
+                window.location.href = "/login";
+              }}
+              className="px-3 py-1.5 bg-[#FFFFFF] border-2 border-[#18191F] rounded-xl text-xs font-black shadow-[0px_2px_0px_#18191F] hover:bg-[#F95A2C] hover:text-[#FFFFFF] transition-colors"
+            >
+              Keluar
+            </button>
           </div>
         </header>
 
