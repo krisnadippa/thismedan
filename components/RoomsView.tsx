@@ -1,0 +1,876 @@
+"use client";
+
+import React, { useState } from "react";
+import { useStore } from "@/lib/store";
+import {
+  BillingCycle,
+  FASILITAS_OPTIONS,
+  formatRibuan,
+  formatRupiah,
+  getDaysUntil,
+  parseRibuan,
+  PaymentMethod,
+  Room,
+} from "@/lib/types";
+import { compressImage } from "@/lib/image";
+import { BrutalCalendar } from "./BrutalCalendar";
+import { RenewPaymentModal } from "./RenewPaymentModal";
+import {
+  IconBed,
+  IconCheck,
+  IconChevronLeft,
+  IconPhone,
+  IconPlus,
+  IconUpload,
+  IconUsers,
+} from "./Icons";
+
+interface RoomsViewProps {
+  searchQuery: string;
+  initialFilterProp?: string;
+}
+
+type RoomSubView = "list" | "add-room" | "edit-room" | "add-tenant";
+
+export function RoomsView({
+  searchQuery,
+  initialFilterProp = "all",
+}: RoomsViewProps) {
+  const {
+    properties,
+    rooms,
+    tenants,
+    addRoom,
+    updateRoom,
+    deleteRoom,
+    addTenant,
+    removeTenant,
+    markTenantPaid,
+  } = useStore();
+
+  const [filterProp, setFilterProp] = useState<string>(initialFilterProp);
+  const [subView, setSubView] = useState<RoomSubView>("list");
+  const [editingRoomId, setEditingRoomId] = useState<string | null>(null);
+  const [assignRoomId, setAssignRoomId] = useState<string | null>(null);
+  const [confirmCheckoutId, setConfirmCheckoutId] = useState<string | null>(null);
+  const [showRenewModal, setShowRenewModal] = useState(false);
+
+  // Room Form State
+  const [roomPropId, setRoomPropId] = useState(properties[0]?.id ?? "");
+  const [roomNomor, setRoomNomor] = useState("");
+  const [roomHargaBulanan, setRoomHargaBulanan] = useState("");
+  const [roomHargaTahunan, setRoomHargaTahunan] = useState("");
+  const [roomFasilitas, setRoomFasilitas] = useState<string[]>(["WiFi", "Kasur"]);
+  const [roomGambar, setRoomGambar] = useState("");
+
+  // Tenant Form State
+  const [tenNama, setTenNama] = useState("");
+  const [tenHp, setTenHp] = useState("");
+  const [tenTipe, setTenTipe] = useState<BillingCycle>("bulanan");
+  const [tenDurasi, setTenDurasi] = useState<number>(1);
+  const [tenMetode, setTenMetode] = useState<PaymentMethod>("Cash");
+  const [tenBuktiBayar, setTenBuktiBayar] = useState<string>("");
+  const [tenMasuk, setTenMasuk] = useState(
+    new Date().toISOString().split("T")[0]
+  );
+  const [tenCatatan, setTenCatatan] = useState("");
+
+  const openAddRoom = () => {
+    setEditingRoomId(null);
+    setRoomPropId(filterProp !== "all" ? filterProp : properties[0]?.id ?? "");
+    setRoomNomor("");
+    setRoomHargaBulanan("");
+    setRoomHargaTahunan("");
+    setRoomFasilitas(["WiFi", "Kasur"]);
+    setRoomGambar("");
+    setSubView("add-room");
+  };
+
+  const openEditRoom = (room: Room) => {
+    setEditingRoomId(room.id);
+    setRoomPropId(room.propertyId);
+    setRoomNomor(room.nomorKamar);
+    setRoomHargaBulanan(String(room.hargaBulanan));
+    setRoomHargaTahunan(String(room.hargaTahunan));
+    setRoomFasilitas(room.fasilitas);
+    setRoomGambar(room.gambar);
+    setSubView("edit-room");
+  };
+
+  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const compressed = await compressImage(file, 800, 0.72);
+      setRoomGambar(compressed);
+    } catch {
+      // Abaikan jika gagal membaca gambar
+    }
+  };
+
+  const toggleFasilitas = (item: string) => {
+    setRoomFasilitas((prev) =>
+      prev.includes(item) ? prev.filter((f) => f !== item) : [...prev, item]
+    );
+  };
+
+  const handleSaveRoom = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!roomPropId || !roomNomor.trim() || !roomHargaBulanan) return;
+    const bulanan = Number(roomHargaBulanan);
+    const tahunan = roomHargaTahunan
+      ? Number(roomHargaTahunan)
+      : bulanan * 11;
+    const payload = {
+      propertyId: roomPropId,
+      nomorKamar: roomNomor.trim(),
+      hargaBulanan: bulanan,
+      hargaTahunan: tahunan,
+      fasilitas: roomFasilitas,
+      gambar: roomGambar,
+    };
+
+    if (subView === "edit-room" && editingRoomId) {
+      updateRoom(editingRoomId, payload);
+    } else {
+      addRoom(payload);
+    }
+    setSubView("list");
+  };
+
+  const handleAssignTenant = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!assignRoomId || !tenNama.trim() || !tenHp.trim()) return;
+    const room = rooms.find((r) => r.id === assignRoomId);
+    if (!room) return;
+    addTenant(
+      {
+        propertyId: room.propertyId,
+        roomId: room.id,
+        nama: tenNama.trim(),
+        noHp: tenHp.trim(),
+        tipeSewa: tenTipe,
+        tanggalMasuk: tenMasuk,
+        catatan: tenCatatan.trim(),
+      },
+      tenDurasi,
+      tenMetode,
+      tenBuktiBayar || undefined
+    );
+    setTenNama("");
+    setTenHp("");
+    setTenTipe("bulanan");
+    setTenDurasi(1);
+    setTenMetode("Cash");
+    setTenBuktiBayar("");
+    setTenCatatan("");
+    setAssignRoomId(null);
+    setSubView("list");
+  };
+
+  const filteredRooms = rooms.filter((r) => {
+    const matchProp = filterProp === "all" || r.propertyId === filterProp;
+    const matchSearch = r.nomorKamar
+      .toLowerCase()
+      .includes(searchQuery.toLowerCase());
+    return matchProp && matchSearch;
+  });
+
+  // FULL PAGE: Add / Edit Room (with Tenant Info & Checkout if occupied)
+  if (subView === "add-room" || subView === "edit-room") {
+    const currentOccupant =
+      subView === "edit-room" && editingRoomId
+        ? tenants.find((t) => t.roomId === editingRoomId)
+        : undefined;
+    const occupantDaysLeft = currentOccupant
+      ? getDaysUntil(currentOccupant.jatuhTempoBerikutnya)
+      : 0;
+
+    return (
+      <div className="space-y-6">
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={() => setSubView("list")}
+            className="px-3.5 py-2 bg-[#FFFFFF] text-xs font-black brutal-btn flex items-center gap-1.5"
+          >
+            <IconChevronLeft size={16} /> Kembali
+          </button>
+          <div>
+            <h1 className="text-2xl sm:text-3xl font-black tracking-tight">
+              {subView === "edit-room"
+                ? `Detail & Edit Kamar ${roomNomor}`
+                : "Tambah Kamar Baru"}
+            </h1>
+            <p className="text-xs sm:text-sm text-[#555555]">
+              {currentOccupant
+                ? "Kelola data kamar, pantau status penghuni, atau checkout jika tidak bayar."
+                : "Pilih properti, atur nomor kamar, harga sewa, fasilitas, dan foto."}
+            </p>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          {/* Form Edit / Tambah Kamar */}
+          <form
+            onSubmit={handleSaveRoom}
+            className={`${
+              currentOccupant ? "lg:col-span-7" : "lg:col-span-12"
+            } brutal-card p-6 sm:p-8 space-y-5`}
+          >
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-bold uppercase mb-1.5">
+                Properti *
+              </label>
+              <select
+                required
+                value={roomPropId}
+                onChange={(e) => setRoomPropId(e.target.value)}
+                className="w-full px-4 py-2.5 text-sm brutal-input font-bold"
+              >
+                {properties.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.nama}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-bold uppercase mb-1.5">
+                Nomor / Nama Kamar *
+              </label>
+              <input
+                required
+                type="text"
+                value={roomNomor}
+                onChange={(e) => setRoomNomor(e.target.value)}
+                placeholder="Contoh: A-04"
+                className="w-full px-4 py-2.5 text-sm brutal-input"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-bold uppercase mb-1.5">
+                Harga Bulanan (Rp) *
+              </label>
+              <input
+                required
+                type="text"
+                inputMode="numeric"
+                value={formatRibuan(roomHargaBulanan)}
+                onChange={(e) => setRoomHargaBulanan(parseRibuan(e.target.value))}
+                placeholder="1.200.000"
+                className="w-full px-4 py-2.5 text-sm brutal-input font-mono"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-bold uppercase mb-1.5">
+                Harga Tahunan (Rp)
+              </label>
+              <input
+                type="text"
+                inputMode="numeric"
+                value={formatRibuan(roomHargaTahunan)}
+                onChange={(e) => setRoomHargaTahunan(parseRibuan(e.target.value))}
+                placeholder="Opsional (otomatis 11x)"
+                className="w-full px-4 py-2.5 text-sm brutal-input font-mono"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold uppercase mb-2">
+              Fasilitas Kamar
+            </label>
+            <div className="flex flex-wrap gap-2">
+              {FASILITAS_OPTIONS.map((fas) => {
+                const active = roomFasilitas.includes(fas);
+                return (
+                  <button
+                    key={fas}
+                    type="button"
+                    onClick={() => toggleFasilitas(fas)}
+                    className={`px-3 py-1.5 text-xs font-bold border-2 border-[#18191F] rounded-xl transition-colors ${
+                      active ? "bg-[#00C6AE]" : "bg-[#FFFFFF]"
+                    }`}
+                  >
+                    {fas}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold uppercase mb-1.5">
+              Gambar Kamar
+            </label>
+            <label className="flex items-center gap-3 px-4 py-4 bg-[#FFF4CC] border-2 border-dashed border-[#18191F] rounded-xl cursor-pointer text-xs font-bold">
+              <IconUpload size={18} />
+              <span>
+                {roomGambar
+                  ? "Gambar dipilih (klik untuk ganti)"
+                  : "Upload foto kamar"}
+              </span>
+              <input
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={handleImageUpload}
+              />
+            </label>
+            {roomGambar && (
+              <img
+                src={roomGambar}
+                alt="Preview Kamar"
+                className="mt-3 h-40 w-full object-cover rounded-xl border-2 border-[#18191F]"
+              />
+            )}
+          </div>
+
+          <div className="flex justify-end gap-3 pt-4 border-t-2 border-[#18191F]">
+            <button
+              type="button"
+              onClick={() => setSubView("list")}
+              className="px-5 py-2.5 bg-[#FFFFFF] text-xs font-bold brutal-btn"
+            >
+              Batal
+            </button>
+            <button
+              type="submit"
+              className="px-6 py-2.5 bg-[#F95A2C] text-[#FFFFFF] text-xs font-black brutal-btn"
+            >
+              {subView === "edit-room" ? "Simpan Perubahan" : "Simpan Kamar"}
+            </button>
+          </div>
+        </form>
+
+          {/* Informasi Penghuni & Checkout (jika kamar terisi) */}
+          {currentOccupant && (
+            <div className="lg:col-span-5 brutal-card p-6 space-y-4 bg-[#FFF4CC]">
+              <div className="flex items-center justify-between pb-3 border-b-2 border-[#18191F]">
+                <h2 className="text-lg font-black">Informasi Penghuni</h2>
+                <span className="text-xs font-mono font-bold uppercase px-2.5 py-0.5 bg-[#00C6AE] border border-[#18191F] rounded-full">
+                  {currentOccupant.tipeSewa}
+                </span>
+              </div>
+
+              <div className="p-4 bg-[#FFFFFF] border-2 border-[#18191F] rounded-xl space-y-2">
+                <div className="font-black text-lg">{currentOccupant.nama}</div>
+                <div className="text-xs font-mono text-[#555555] flex items-center gap-1.5">
+                  <IconPhone size={13} /> {currentOccupant.noHp}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3 text-xs">
+                <div className="p-3 bg-[#FFFFFF] border-2 border-[#18191F] rounded-xl">
+                  <span className="text-[#555555] block">Tanggal Masuk</span>
+                  <span className="font-mono font-black">
+                    {currentOccupant.tanggalMasuk}
+                  </span>
+                </div>
+                <div className="p-3 bg-[#FFFFFF] border-2 border-[#18191F] rounded-xl">
+                  <span className="text-[#555555] block">Jatuh Tempo</span>
+                  <span className="font-mono font-black">
+                    {currentOccupant.jatuhTempoBerikutnya}
+                  </span>
+                </div>
+              </div>
+
+              <div className="p-3 bg-[#FFFFFF] border-2 border-[#18191F] rounded-xl flex items-center justify-between text-xs">
+                <span className="font-bold uppercase">Status Tagihan</span>
+                {occupantDaysLeft < 0 ? (
+                  <span className="font-mono font-black px-2.5 py-0.5 bg-[#F95A2C] text-[#FFFFFF] border border-[#18191F] rounded-full">
+                    Terlambat {Math.abs(occupantDaysLeft)} hr
+                  </span>
+                ) : occupantDaysLeft <= 7 ? (
+                  <span className="font-mono font-black px-2.5 py-0.5 bg-[#FFBD12] border border-[#18191F] rounded-full">
+                    {occupantDaysLeft === 0
+                      ? "Jatuh tempo hari ini"
+                      : `H-${occupantDaysLeft}`}
+                  </span>
+                ) : (
+                  <span className="font-mono font-black px-2.5 py-0.5 bg-[#00C6AE] border border-[#18191F] rounded-full">
+                    Aman
+                  </span>
+                )}
+              </div>
+
+              {currentOccupant.catatan && (
+                <div className="p-3 bg-[#FFFFFF] border-2 border-[#18191F] rounded-xl text-xs">
+                  <span className="text-[#555555] block mb-0.5">Catatan:</span>
+                  <span className="font-medium">{currentOccupant.catatan}</span>
+                </div>
+              )}
+
+              <div className="pt-2 space-y-2.5">
+                <button
+                  type="button"
+                  disabled={occupantDaysLeft > 0}
+                  onClick={() => setShowRenewModal(true)}
+                  title={
+                    occupantDaysLeft > 0
+                      ? "Belum memasuki tanggal jatuh tempo"
+                      : "Tandai lunas & perpanjang"
+                  }
+                  className={`w-full py-2.5 text-xs font-black brutal-btn flex items-center justify-center gap-1.5 ${
+                    occupantDaysLeft > 0
+                      ? "bg-[#E5E5E5] text-[#888888] cursor-not-allowed opacity-70"
+                      : "bg-[#00C6AE] text-[#18191F]"
+                  }`}
+                >
+                  <IconCheck size={15} />{" "}
+                  {occupantDaysLeft > 0
+                    ? "Belum Jatuh Tempo"
+                    : "Tandai Lunas & Perpanjang"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmCheckoutId(currentOccupant.id)}
+                  className="w-full py-2.5 bg-[#F95A2C] text-[#FFFFFF] text-xs font-black brutal-btn"
+                >
+                  Checkout Penghuni (Kosongkan Kamar)
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Modal Konfirmasi Perpanjangan & Upload Bukti Bayar */}
+        {showRenewModal && currentOccupant && (
+          <RenewPaymentModal
+            tenant={currentOccupant}
+            room={rooms.find((r) => r.id === currentOccupant.roomId)}
+            onClose={() => setShowRenewModal(false)}
+            onConfirm={(months, metode, buktiBayar) => {
+              markTenantPaid(currentOccupant.id, months, metode, buktiBayar);
+              setShowRenewModal(false);
+            }}
+          />
+        )}
+
+        {/* Modal Konfirmasi Checkout */}
+        {confirmCheckoutId && currentOccupant && (
+          <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+            <div className="bg-[#FFF4F1] border-2 border-[#18191F] rounded-2xl shadow-[0px_6px_0px_#18191F] w-full max-w-md p-6 space-y-4">
+              <h3 className="text-lg font-black">Konfirmasi Checkout</h3>
+              <p className="text-sm text-[#333333]">
+                Yakin ingin checkout{" "}
+                <span className="font-black">{currentOccupant.nama}</span> dari{" "}
+                <span className="font-mono font-black">Kamar {roomNomor}</span>?
+                Kamar akan otomatis berstatus{" "}
+                <span className="font-bold">TERSEDIA</span>.
+              </p>
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setConfirmCheckoutId(null)}
+                  className="px-4 py-2 bg-[#FFFFFF] text-xs font-bold brutal-btn"
+                >
+                  Batal
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    removeTenant(confirmCheckoutId);
+                    setConfirmCheckoutId(null);
+                    setSubView("list");
+                  }}
+                  className="px-4 py-2 bg-[#F95A2C] text-[#FFFFFF] text-xs font-black brutal-btn"
+                >
+                  Ya, Checkout
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  // FULL PAGE: Input Penghuni
+  if (subView === "add-tenant" && assignRoomId) {
+    const targetRoom = rooms.find((r) => r.id === assignRoomId);
+    const targetProp = properties.find((p) => p.id === targetRoom?.propertyId);
+
+    return (
+      <div className="space-y-6">
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={() => {
+              setAssignRoomId(null);
+              setSubView("list");
+            }}
+            className="px-3.5 py-2 bg-[#FFFFFF] text-xs font-black brutal-btn flex items-center gap-1.5"
+          >
+            <IconChevronLeft size={16} /> Kembali
+          </button>
+          <div>
+            <h1 className="text-2xl sm:text-3xl font-black tracking-tight">
+              Input Penghuni Baru
+            </h1>
+            <p className="text-xs sm:text-sm text-[#555555]">
+              {targetProp?.nama} — Kamar {targetRoom?.nomorKamar}
+            </p>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <div className="lg:col-span-4 brutal-card p-5 bg-[#FFF4CC] space-y-3 self-start">
+            <span className="text-xs font-mono font-bold uppercase px-2.5 py-1 bg-[#FFFFFF] border-2 border-[#18191F] rounded-full inline-block">
+              Ringkasan Kamar
+            </span>
+            <h2 className="text-2xl font-black font-mono">
+              Kamar {targetRoom?.nomorKamar}
+            </h2>
+            <p className="text-sm font-bold">{targetProp?.nama}</p>
+            <div className="pt-2 border-t-2 border-[#18191F] text-xs font-mono space-y-1">
+              <div>
+                Bulanan:{" "}
+                <span className="font-black">
+                  {formatRupiah(targetRoom?.hargaBulanan ?? 0)}
+                </span>
+              </div>
+              <div>
+                Tahunan:{" "}
+                <span className="font-black">
+                  {formatRupiah(targetRoom?.hargaTahunan ?? 0)}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <form
+            onSubmit={handleAssignTenant}
+            className="lg:col-span-8 brutal-card p-6 sm:p-8 space-y-4"
+          >
+            <div>
+              <label className="block text-xs font-bold uppercase mb-1.5">
+                Nama Lengkap *
+              </label>
+              <input
+                required
+                type="text"
+                value={tenNama}
+                onChange={(e) => setTenNama(e.target.value)}
+                placeholder="Nama penghuni"
+                className="w-full px-4 py-2.5 text-sm brutal-input"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-bold uppercase mb-1.5">
+                No. HP / WhatsApp *
+              </label>
+              <input
+                required
+                type="text"
+                value={tenHp}
+                onChange={(e) => setTenHp(e.target.value)}
+                placeholder="08xx-xxxx-xxxx"
+                className="w-full px-4 py-2.5 text-sm brutal-input"
+              />
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-bold uppercase mb-1.5">
+                  Tipe Sewa
+                </label>
+                <select
+                  value={tenTipe}
+                  onChange={(e) => setTenTipe(e.target.value as BillingCycle)}
+                  className="w-full px-4 py-2.5 text-sm brutal-input font-bold"
+                >
+                  <option value="bulanan">Bulanan</option>
+                  <option value="tahunan">Tahunan</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-bold uppercase mb-1.5">
+                  Tanggal Masuk
+                </label>
+                <BrutalCalendar value={tenMasuk} onChange={setTenMasuk} />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold uppercase mb-1.5">
+                Durasi Sewa ({tenTipe === "bulanan" ? "Bulan" : "Tahun"})
+              </label>
+              <div className="flex flex-wrap items-center gap-2">
+                {[1, 2, 3, 4, 6].map((n) => (
+                  <button
+                    key={n}
+                    type="button"
+                    onClick={() => setTenDurasi(n)}
+                    className={`px-3.5 py-1.5 text-xs font-mono font-black border-2 border-[#18191F] rounded-xl ${
+                      tenDurasi === n ? "bg-[#FFBD12]" : "bg-[#FFFFFF]"
+                    }`}
+                  >
+                    {n}
+                  </button>
+                ))}
+                <input
+                  type="number"
+                  min={1}
+                  max={60}
+                  value={tenDurasi}
+                  onChange={(e) =>
+                    setTenDurasi(Math.max(1, Number(e.target.value) || 1))
+                  }
+                  className="w-16 px-2 py-1.5 text-xs font-mono font-black brutal-input text-center"
+                />
+                <span className="text-xs font-mono font-bold ml-auto">
+                  Total:{" "}
+                  {formatRupiah(
+                    (tenTipe === "bulanan"
+                      ? targetRoom?.hargaBulanan ?? 0
+                      : targetRoom?.hargaTahunan ?? 0) * tenDurasi
+                  )}
+                </span>
+              </div>
+            </div>
+            <div>
+              <label className="block text-xs font-bold uppercase mb-1.5">
+                Metode Pembayaran
+              </label>
+              <div className="grid grid-cols-3 gap-2">
+                {(["Cash", "Transfer", "QRIS"] as const).map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    onClick={() => setTenMetode(m)}
+                    className={`py-2 text-xs font-black border-2 border-[#18191F] rounded-xl ${
+                      tenMetode === m ? "bg-[#00C6AE]" : "bg-[#FFFFFF]"
+                    }`}
+                  >
+                    {m}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold uppercase mb-1.5">
+                Upload Bukti Bayar (Opsional)
+              </label>
+              <label className="flex items-center gap-2.5 px-4 py-3 bg-[#FFF4CC] border-2 border-dashed border-[#18191F] rounded-xl cursor-pointer text-xs font-bold">
+                <IconUpload size={16} />
+                <span>
+                  {tenBuktiBayar
+                    ? "Bukti bayar terlampir (klik untuk ganti)"
+                    : "Upload foto / screenshot bukti bayar"}
+                </span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    try {
+                      const compressed = await compressImage(file, 800, 0.72);
+                      setTenBuktiBayar(compressed);
+                    } catch {
+                      // Abaikan
+                    }
+                  }}
+                />
+              </label>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold uppercase mb-1.5">
+                Catatan
+              </label>
+              <input
+                type="text"
+                value={tenCatatan}
+                onChange={(e) => setTenCatatan(e.target.value)}
+                placeholder="Pekerjaan / Kampus / Catatan lain"
+                className="w-full px-4 py-2.5 text-sm brutal-input"
+              />
+            </div>
+            <div className="flex justify-end gap-3 pt-4 border-t-2 border-[#18191F]">
+              <button
+                type="button"
+                onClick={() => {
+                  setAssignRoomId(null);
+                  setSubView("list");
+                }}
+                className="px-5 py-2.5 bg-[#FFFFFF] text-xs font-bold brutal-btn"
+              >
+                Batal
+              </button>
+              <button
+                type="submit"
+                className="px-6 py-2.5 bg-[#00C6AE] text-[#18191F] text-xs font-black brutal-btn"
+              >
+                Simpan Penghuni
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-3xl font-black tracking-tight">Daftar Kamar</h1>
+          <p className="text-sm text-[#444444]">
+            Kelola kamar, harga, fasilitas, dan input penghuni baru.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-3">
+          <select
+            value={filterProp}
+            onChange={(e) => setFilterProp(e.target.value)}
+            className="px-3 py-2 text-xs font-bold brutal-input"
+          >
+            <option value="all">Semua Properti</option>
+            {properties.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.nama}
+              </option>
+            ))}
+          </select>
+          <button
+            type="button"
+            onClick={openAddRoom}
+            className="px-4 py-2.5 bg-[#F95A2C] text-[#FFFFFF] text-sm font-black brutal-btn flex items-center gap-2"
+          >
+            <IconPlus size={16} /> Tambah Kamar
+          </button>
+        </div>
+      </div>
+
+      {filteredRooms.length === 0 ? (
+        <div className="brutal-card p-10 text-center font-bold">
+          Belum ada kamar ditemukan.
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+          {filteredRooms.map((room) => {
+            const prop = properties.find((p) => p.id === room.propertyId);
+            const occupant = tenants.find((t) => t.roomId === room.id);
+
+            return (
+              <div
+                key={room.id}
+                className="brutal-card overflow-hidden flex flex-col justify-between"
+              >
+                <div>
+                  <div className="h-36 bg-[#FFF4CC] border-b-2 border-[#18191F] relative flex items-center justify-center overflow-hidden">
+                    {room.gambar ? (
+                      <img
+                        src={room.gambar}
+                        alt={`Kamar ${room.nomorKamar}`}
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <div className="flex flex-col items-center gap-1 text-[#18191F]/50">
+                        <IconBed size={26} />
+                        <span className="text-[11px] font-mono font-bold uppercase">
+                          Kamar {room.nomorKamar}
+                        </span>
+                      </div>
+                    )}
+                    <span
+                      className={`absolute top-2.5 left-2.5 px-2.5 py-0.5 text-[11px] font-mono font-bold border border-[#18191F] rounded-full ${
+                        occupant ? "bg-[#00C6AE]" : "bg-[#FFBD12]"
+                      }`}
+                    >
+                      {occupant ? "TERISI" : "TERSEDIA"}
+                    </span>
+                  </div>
+
+                  <div className="p-4 space-y-2.5">
+                    <div className="flex items-center justify-between">
+                      <h3 className="font-black text-lg font-mono">
+                        Kamar {room.nomorKamar}
+                      </h3>
+                      <span className="text-xs font-bold text-[#555555]">
+                        {prop?.nama}
+                      </span>
+                    </div>
+
+                    <div className="text-xs font-mono space-y-0.5">
+                      <div className="font-black text-sm">
+                        {formatRupiah(room.hargaBulanan)}{" "}
+                        <span className="font-normal text-[#555555]">
+                          / bulan
+                        </span>
+                      </div>
+                      <div className="text-[#555555]">
+                        {formatRupiah(room.hargaTahunan)} / tahun
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap gap-1.5 pt-1">
+                      {room.fasilitas.map((fas) => (
+                        <span
+                          key={fas}
+                          className="text-[11px] font-bold px-2 py-0.5 bg-[#FFF4F1] border border-[#18191F] rounded-lg"
+                        >
+                          {fas}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="p-4 pt-0 space-y-2">
+                  {occupant ? (
+                    <div className="p-2.5 bg-[#FFF4F1] border-2 border-[#18191F] rounded-xl text-xs flex items-center justify-between">
+                      <div>
+                        <span className="text-[#555555] block">Penghuni:</span>
+                        <span className="font-black">{occupant.nama}</span>
+                      </div>
+                      <span className="font-mono uppercase px-2 py-0.5 bg-[#FFF4CC] border border-[#18191F] rounded-full font-bold text-[10px]">
+                        {occupant.tipeSewa}
+                      </span>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAssignRoomId(room.id);
+                        setSubView("add-tenant");
+                      }}
+                      className="w-full py-2 bg-[#00C6AE] text-[#18191F] text-xs font-black brutal-btn flex items-center justify-center gap-1.5"
+                    >
+                      <IconUsers size={15} /> Input Penghuni
+                    </button>
+                  )}
+
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => openEditRoom(room)}
+                      className="flex-1 py-1.5 bg-[#FFF4CC] text-xs font-black brutal-btn"
+                    >
+                      Edit
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => deleteRoom(room.id)}
+                      className="flex-1 py-1.5 bg-[#F95A2C] text-[#FFFFFF] text-xs font-black brutal-btn"
+                    >
+                      Hapus
+                    </button>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
