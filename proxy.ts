@@ -2,19 +2,26 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { SESSION_COOKIE_NAME, verifySessionToken } from "@/lib/auth";
 
-export async function middleware(request: NextRequest) {
+export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
-  // Rute publik yang tidak memerlukan login admin
-  if (
-    pathname.startsWith("/login") ||
-    pathname.startsWith("/api/auth") ||
-    pathname.startsWith("/lapor") ||
-    pathname.startsWith("/api/lapor") ||
-    pathname.startsWith("/api/cron") ||
-    pathname.startsWith("/_next") ||
-    pathname === "/favicon.ico"
-  ) {
+  // Redirect ke /admin jika sudah login tetapi membuka /login
+  if (pathname === "/login") {
+    const token = request.cookies.get(SESSION_COOKIE_NAME)?.value;
+    const session = await verifySessionToken(token);
+    if (session) {
+      return NextResponse.redirect(new URL("/admin", request.url));
+    }
+    return NextResponse.next();
+  }
+
+  // Rute publik (Landing Page, Public Catalog API, Form Lapor Penghuni, Cron, Auth)
+  const isProtectedAdminRoute =
+    pathname.startsWith("/admin") ||
+    pathname.startsWith("/api/state") ||
+    pathname.startsWith("/api/mutate");
+
+  if (!isProtectedAdminRoute) {
     return NextResponse.next();
   }
 

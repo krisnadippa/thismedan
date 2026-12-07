@@ -1,8 +1,9 @@
 "use client";
 
 import React, { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { IconBuilding } from "@/components/Icons";
+import { IconBuilding, IconChevronLeft } from "@/components/Icons";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -30,7 +31,7 @@ export default function LoginPage() {
         return;
       }
 
-      router.push("/");
+      router.push("/admin");
       router.refresh();
     } catch {
       setError("Terjadi kesalahan jaringan.");
@@ -40,7 +41,14 @@ export default function LoginPage() {
 
   return (
     <div className="min-h-screen bg-[#FFF4F1] flex items-center justify-center p-4">
-      <div className="w-full max-w-md space-y-6">
+      <div className="w-full max-w-md space-y-5">
+        <Link
+          href="/"
+          className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#FFFFFF] text-xs font-black brutal-btn"
+        >
+          <IconChevronLeft size={15} /> Kembali ke Landing Page
+        </Link>
+
         <div className="brutal-card p-6 bg-[#FFBD12] flex items-center gap-4">
           <div className="w-12 h-12 bg-[#FFFFFF] border-2 border-[#18191F] rounded-xl shadow-[0px_3px_0px_#18191F] flex items-center justify-center shrink-0">
             <IconBuilding size={24} />

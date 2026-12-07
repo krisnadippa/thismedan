@@ -219,6 +219,15 @@ export function AdminShell({
               )}
             </button>
 
+            <a
+              href="/"
+              target="_blank"
+              rel="noreferrer"
+              className="hidden sm:inline-flex px-3 py-1.5 bg-[#FFF4CC] border-2 border-[#18191F] rounded-xl text-xs font-black shadow-[0px_2px_0px_#18191F] hover:bg-[#FFBD12] transition-colors"
+            >
+              Lihat Web
+            </a>
+
             <button
               type="button"
               onClick={async () => {

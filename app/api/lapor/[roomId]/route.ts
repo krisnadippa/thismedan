@@ -1,6 +1,17 @@
 import { NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
 
+const reportAttempts = new Map<string, { count: number; resetAt: number }>();
+const MAX_REPORTS_PER_WINDOW = 5;
+const WINDOW_MS = 15 * 60 * 1000;
+const MAX_IMAGE_LENGTH = 350_000; // ~250 KB base64 WebP
+
+function getClientIp(request: Request): string {
+  const forwarded = request.headers.get("x-forwarded-for");
+  if (forwarded) return forwarded.split(",")[0].trim();
+  return "unknown";
+}
+
 export async function GET(
   _request: Request,
   context: { params: Promise<{ roomId: string }> }
@@ -44,10 +55,48 @@ export async function POST(
   request: Request,
   context: { params: Promise<{ roomId: string }> }
 ) {
+  const ip = getClientIp(request);
+  const now = Date.now();
+  const rec = reportAttempts.get(ip);
+  if (rec && now < rec.resetAt && rec.count >= MAX_REPORTS_PER_WINDOW) {
+    return NextResponse.json(
+      { error: "Terlalu banyak laporan dikirim. Coba lagi nanti." },
+      { status: 429 }
+    );
+  }
+
   try {
     const { roomId } = await context.params;
     const sql = getDb();
     const body = await request.json();
+
+    const judul = String(body.judul || "").trim();
+    const deskripsi = String(body.deskripsi || "").trim();
+    const gambar = String(body.gambar || "");
+
+    if (!judul || judul.length > 120) {
+      return NextResponse.json(
+        { error: "Judul keluhan wajib diisi (maksimal 120 karakter)." },
+        { status: 400 }
+      );
+    }
+
+    if (deskripsi.length > 1000) {
+      return NextResponse.json(
+        { error: "Deskripsi maksimal 1000 karakter." },
+        { status: 400 }
+      );
+    }
+
+    if (
+      gambar &&
+      (!gambar.startsWith("data:image/") || gambar.length > MAX_IMAGE_LENGTH)
+    ) {
+      return NextResponse.json(
+        { error: "Format atau ukuran gambar tidak valid (maks ~250 KB)." },
+        { status: 400 }
+      );
+    }
 
     const rooms = await sql`
       SELECT r.id, r.property_id AS "propertyId", t.nama AS "namaPenghuni"
@@ -72,8 +121,15 @@ export async function POST(
 
     await sql`
       INSERT INTO tenant_reports (id, property_id, room_id, nama_penghuni, kategori, judul, deskripsi, tanggal, status, gambar)
-      VALUES (${id}, ${room.propertyId}, ${roomId}, ${namaPenghuni}, ${kategori}, ${body.judul}, ${body.deskripsi || ""}, ${today}, 'Baru', ${body.gambar || ""})
+      VALUES (${id}, ${room.propertyId}, ${roomId}, ${namaPenghuni}, ${kategori}, ${judul}, ${deskripsi}, ${today}, 'Baru', ${gambar})
     `;
+
+    const current =
+      rec && now < rec.resetAt
+        ? rec
+        : { count: 0, resetAt: now + WINDOW_MS };
+    current.count += 1;
+    reportAttempts.set(ip, current);
 
     return NextResponse.json({ ok: true, id });
   } catch (err) {

@@ -1,68 +1,10 @@
-"use client";
-
-import React, { Suspense, useState } from "react";
-import { StoreProvider } from "@/lib/store";
-import { AdminShell, NavTab } from "@/components/AdminShell";
-import { DashboardView } from "@/components/DashboardView";
-import { PropertiesView } from "@/components/PropertiesView";
-import { RoomsView } from "@/components/RoomsView";
-import { TenantsView } from "@/components/TenantsView";
-import { BillingView } from "@/components/BillingView";
-import { ReportsView } from "@/components/ReportsView";
-import { FinanceView } from "@/components/FinanceView";
-
-function AdminApp() {
-  const [activeTab, setActiveTab] = useState<NavTab>("dashboard");
-  const [searchQuery, setSearchQuery] = useState("");
-  const [roomPropFilter, setRoomPropFilter] = useState<string>("all");
-
-  const handleOpenRoomsForProperty = (propertyId: string) => {
-    setRoomPropFilter(propertyId);
-    setActiveTab("kamar");
-  };
-
-  return (
-    <StoreProvider>
-      <AdminShell
-        activeTab={activeTab}
-        onSelectTab={setActiveTab}
-        searchQuery={searchQuery}
-        onSearchChange={setSearchQuery}
-      >
-        {activeTab === "dashboard" && (
-          <DashboardView onNavigate={setActiveTab} />
-        )}
-        {activeTab === "properti" && (
-          <PropertiesView
-            searchQuery={searchQuery}
-            onOpenRooms={handleOpenRoomsForProperty}
-          />
-        )}
-        {activeTab === "kamar" && (
-          <RoomsView
-            searchQuery={searchQuery}
-            initialFilterProp={roomPropFilter}
-          />
-        )}
-        {activeTab === "penghuni" && (
-          <TenantsView searchQuery={searchQuery} />
-        )}
-        {activeTab === "penagihan" && (
-          <BillingView searchQuery={searchQuery} />
-        )}
-        {activeTab === "laporan" && (
-          <ReportsView searchQuery={searchQuery} />
-        )}
-        {activeTab === "keuangan" && <FinanceView />}
-      </AdminShell>
-    </StoreProvider>
-  );
-}
+import React, { Suspense } from "react";
+import { LandingPage } from "@/components/LandingPage";
 
 export default function HomePage() {
   return (
     <Suspense fallback={<div className="min-h-screen bg-[#FFF4F1]" />}>
-      <AdminApp />
+      <LandingPage />
     </Suspense>
   );
 }
