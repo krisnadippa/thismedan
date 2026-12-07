@@ -26,6 +26,7 @@ export interface PublicProperty {
   namaAdmin: string;
   nomorAdmin: string;
   gambar: string;
+  mapsUrl?: string;
   createdAt: string;
   totalKamar: number;
   kamarTersedia: number;
@@ -607,20 +608,28 @@ export function LandingPage() {
                             {prop.nama}
                           </h3>
 
-                          <a
-                            href={buildMapsSearchUrl(
-                              `${prop.nama} ${prop.alamat}`
-                            )}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="text-xs sm:text-sm text-[#333333] hover:underline flex items-start gap-2"
-                          >
-                            <IconMapPin
-                              size={16}
-                              className="shrink-0 mt-0.5 text-[#F95A2C]"
-                            />
-                            <span>{prop.alamat}</span>
-                          </a>
+                          {prop.mapsUrl ? (
+                            <a
+                              href={prop.mapsUrl}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="text-xs sm:text-sm text-[#333333] hover:underline flex items-start gap-2"
+                            >
+                              <IconMapPin
+                                size={16}
+                                className="shrink-0 mt-0.5 text-[#F95A2C]"
+                              />
+                              <span>{prop.alamat}</span>
+                            </a>
+                          ) : (
+                            <p className="text-xs sm:text-sm text-[#333333] flex items-start gap-2">
+                              <IconMapPin
+                                size={16}
+                                className="shrink-0 mt-0.5 text-[#F95A2C]"
+                              />
+                              <span>{prop.alamat}</span>
+                            </p>
+                          )}
 
                           <div className="pt-3 border-t-2 border-[#18191F]/15 flex items-center justify-between text-xs font-mono">
                             <div>

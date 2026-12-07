@@ -7,6 +7,7 @@ CREATE TABLE IF NOT EXISTS properties (
   nama_admin TEXT NOT NULL,
   nomor_admin TEXT NOT NULL,
   gambar TEXT DEFAULT '',
+  maps_url TEXT DEFAULT '',
   created_at DATE NOT NULL DEFAULT CURRENT_DATE
 );
 
@@ -29,7 +30,8 @@ CREATE TABLE IF NOT EXISTS tenants (
   tipe_sewa TEXT NOT NULL CHECK (tipe_sewa IN ('bulanan', 'tahunan')),
   tanggal_masuk DATE NOT NULL,
   jatuh_tempo_berikutnya DATE NOT NULL,
-  catatan TEXT DEFAULT ''
+  catatan TEXT DEFAULT '',
+  foto_ktp TEXT DEFAULT ''
 );
 
 CREATE TABLE IF NOT EXISTS tenant_reports (
@@ -47,10 +49,16 @@ CREATE TABLE IF NOT EXISTS tenant_reports (
 
 CREATE TABLE IF NOT EXISTS finance_transactions (
   id TEXT PRIMARY KEY,
-  property_id TEXT NOT NULL REFERENCES properties(id) ON DELETE CASCADE,
+  property_id TEXT NOT NULL,
   tanggal DATE NOT NULL DEFAULT CURRENT_DATE,
   tipe TEXT NOT NULL CHECK (tipe IN ('pemasukan', 'pengeluaran')),
   kategori TEXT NOT NULL,
   deskripsi TEXT NOT NULL,
   jumlah INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS app_settings (
+  id TEXT PRIMARY KEY,
+  due_day INTEGER NOT NULL DEFAULT 1,
+  reminder_days INTEGER[] NOT NULL DEFAULT '{1,5,10}'
 );

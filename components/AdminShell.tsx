@@ -12,6 +12,7 @@ import {
   IconHome,
   IconMenu,
   IconSearch,
+  IconSettings,
   IconUsers,
   IconWallet,
   IconX,
@@ -26,7 +27,8 @@ export type NavTab =
   | "penghuni"
   | "penagihan"
   | "laporan"
-  | "keuangan";
+  | "keuangan"
+  | "pengaturan";
 
 interface AdminShellProps {
   activeTab: NavTab;
@@ -44,6 +46,7 @@ const NAV_ITEMS: { id: NavTab; label: string; icon: React.ComponentType<{ size?:
   { id: "penagihan", label: "Penagihan", icon: IconCalendar },
   { id: "laporan", label: "Laporan Masuk", icon: IconAlert },
   { id: "keuangan", label: "Keuangan", icon: IconWallet },
+  { id: "pengaturan", label: "Pengaturan", icon: IconSettings },
 ];
 
 export function AdminShell({

@@ -11,15 +11,15 @@ export async function POST(request: Request) {
     switch (action) {
       case "addProperty": {
         await sql`
-          INSERT INTO properties (id, nama, alamat, nama_admin, nomor_admin, gambar, created_at)
-          VALUES (${payload.id}, ${payload.nama}, ${payload.alamat}, ${payload.namaAdmin}, ${payload.nomorAdmin}, ${payload.gambar || ""}, ${payload.createdAt})
+          INSERT INTO properties (id, nama, alamat, nama_admin, nomor_admin, gambar, maps_url, created_at)
+          VALUES (${payload.id}, ${payload.nama}, ${payload.alamat}, ${payload.namaAdmin}, ${payload.nomorAdmin}, ${payload.gambar || ""}, ${payload.mapsUrl || ""}, ${payload.createdAt})
         `;
         break;
       }
       case "updateProperty": {
         await sql`
           UPDATE properties
-          SET nama = ${payload.nama}, alamat = ${payload.alamat}, nama_admin = ${payload.namaAdmin}, nomor_admin = ${payload.nomorAdmin}, gambar = ${payload.gambar || ""}
+          SET nama = ${payload.nama}, alamat = ${payload.alamat}, nama_admin = ${payload.namaAdmin}, nomor_admin = ${payload.nomorAdmin}, gambar = ${payload.gambar || ""}, maps_url = ${payload.mapsUrl || ""}
           WHERE id = ${payload.id}
         `;
         break;
@@ -49,8 +49,8 @@ export async function POST(request: Request) {
       }
       case "addTenant": {
         await sql`
-          INSERT INTO tenants (id, property_id, room_id, nama, no_hp, tipe_sewa, tanggal_masuk, jatuh_tempo_berikutnya, catatan)
-          VALUES (${payload.tenant.id}, ${payload.tenant.propertyId}, ${payload.tenant.roomId}, ${payload.tenant.nama}, ${payload.tenant.noHp}, ${payload.tenant.tipeSewa}, ${payload.tenant.tanggalMasuk}, ${payload.tenant.jatuhTempoBerikutnya}, ${payload.tenant.catatan || ""})
+          INSERT INTO tenants (id, property_id, room_id, nama, no_hp, tipe_sewa, tanggal_masuk, jatuh_tempo_berikutnya, catatan, foto_ktp)
+          VALUES (${payload.tenant.id}, ${payload.tenant.propertyId}, ${payload.tenant.roomId}, ${payload.tenant.nama}, ${payload.tenant.noHp}, ${payload.tenant.tipeSewa}, ${payload.tenant.tanggalMasuk}, ${payload.tenant.jatuhTempoBerikutnya}, ${payload.tenant.catatan || ""}, ${payload.tenant.fotoKtp || ""})
         `;
         if (payload.transaction) {
           await sql`
@@ -92,9 +92,15 @@ export async function POST(request: Request) {
         break;
       }
       case "markTenantPaid": {
-        await sql`
-          UPDATE tenants SET jatuh_tempo_berikutnya = ${payload.nextDue} WHERE id = ${payload.tenantId}
-        `;
+        if (payload.roomId) {
+          await sql`
+            UPDATE tenants SET jatuh_tempo_berikutnya = ${payload.nextDue} WHERE room_id = ${payload.roomId}
+          `;
+        } else {
+          await sql`
+            UPDATE tenants SET jatuh_tempo_berikutnya = ${payload.nextDue} WHERE id = ${payload.tenantId}
+          `;
+        }
         if (payload.transaction) {
           await sql`
             INSERT INTO finance_transactions (id, property_id, tanggal, tipe, kategori, deskripsi, jumlah)
@@ -134,6 +140,27 @@ export async function POST(request: Request) {
         }
         break;
       }
+      case "updateTenant": {
+        await sql`
+          UPDATE tenants
+          SET nama = ${payload.nama},
+              no_hp = ${payload.noHp},
+              catatan = ${payload.catatan || ""},
+              foto_ktp = ${payload.fotoKtp || ""},
+              tanggal_masuk = COALESCE(${payload.tanggalMasuk || null}::date, tanggal_masuk),
+              jatuh_tempo_berikutnya = COALESCE(${payload.jatuhTempoBerikutnya || null}::date, jatuh_tempo_berikutnya)
+          WHERE id = ${payload.id}
+        `;
+        if (payload.roomId && (payload.tanggalMasuk || payload.jatuhTempoBerikutnya)) {
+          await sql`
+            UPDATE tenants
+            SET tanggal_masuk = COALESCE(${payload.tanggalMasuk || null}::date, tanggal_masuk),
+                jatuh_tempo_berikutnya = COALESCE(${payload.jatuhTempoBerikutnya || null}::date, jatuh_tempo_berikutnya)
+            WHERE room_id = ${payload.roomId}
+          `;
+        }
+        break;
+      }
       case "removeTenant": {
         await sql`DELETE FROM tenants WHERE id = ${payload.id}`;
         break;
@@ -162,6 +189,15 @@ export async function POST(request: Request) {
       }
       case "deleteTransaction": {
         await sql`DELETE FROM finance_transactions WHERE id = ${payload.id}`;
+        break;
+      }
+      case "updateBillingSettings": {
+        await sql`
+          INSERT INTO app_settings (id, due_day, reminder_days)
+          VALUES ('default', ${payload.dueDay}, ${payload.reminderDays})
+          ON CONFLICT (id) DO UPDATE
+          SET due_day = EXCLUDED.due_day, reminder_days = EXCLUDED.reminder_days
+        `;
         break;
       }
       default:

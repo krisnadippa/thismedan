@@ -19,6 +19,7 @@ export async function GET() {
           p.nama_admin AS "namaAdmin",
           p.nomor_admin AS "nomorAdmin",
           p.gambar,
+          p.maps_url AS "mapsUrl",
           p.created_at::text AS "createdAt",
           COUNT(r.id)::int AS "totalKamar",
           COUNT(r.id) FILTER (WHERE t.id IS NULL)::int AS "kamarTersedia"

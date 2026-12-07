@@ -10,6 +10,7 @@ export interface Property {
   namaAdmin: string;
   nomorAdmin: string;
   gambar: string;
+  mapsUrl?: string;
   createdAt: string;
 }
 
@@ -33,6 +34,7 @@ export interface Tenant {
   tanggalMasuk: string; // YYYY-MM-DD
   jatuhTempoBerikutnya: string; // YYYY-MM-DD
   catatan: string;
+  fotoKtp?: string;
 }
 
 export interface TenantReport {
@@ -56,6 +58,11 @@ export interface FinanceTransaction {
   kategori: string;
   deskripsi: string;
   jumlah: number;
+}
+
+export interface BillingSettings {
+  dueDay: number; // default 1
+  reminderDays: number[]; // default [1, 5, 10]
 }
 
 export const FASILITAS_OPTIONS = [
@@ -131,9 +138,16 @@ function formatLocalDate(date: Date): string {
   return `${y}-${m}-${d}`;
 }
 
-export function addMonthsToDate(dateStr: string, months: number): string {
+export function addMonthsToDate(
+  dateStr: string,
+  months: number,
+  fixedDay?: number
+): string {
   const date = new Date(dateStr + "T00:00:00");
   date.setMonth(date.getMonth() + months);
+  if (fixedDay && fixedDay >= 1 && fixedDay <= 28) {
+    date.setDate(fixedDay);
+  }
   return formatLocalDate(date);
 }
 

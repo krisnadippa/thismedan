@@ -16,26 +16,49 @@ interface BillingViewProps {
 }
 
 export function BillingView({ searchQuery }: BillingViewProps) {
-  const { properties, rooms, tenants, markTenantPaid } = useStore();
+  const { properties, rooms, tenants, markTenantPaid, billingSettings } =
+    useStore();
+
+  const reminderDays = billingSettings?.reminderDays ?? [1, 5, 10];
+  const todayDate = new Date().getDate();
 
   const [filterProp, setFilterProp] = useState<string>("all");
   const [filterStatus, setFilterStatus] = useState<"all" | "due" | "safe">("all");
   const [renewTenant, setRenewTenant] = useState<Tenant | null>(null);
 
-  const filteredTenants = tenants.filter((t) => {
-    const matchProp = filterProp === "all" || t.propertyId === filterProp;
-    const matchSearch =
-      t.nama.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      t.noHp.includes(searchQuery);
-    const daysLeft = getDaysUntil(t.jatuhTempoBerikutnya);
-    const isDue = daysLeft <= 7;
-    const matchStatus =
-      filterStatus === "all" ||
-      (filterStatus === "due" && isDue) ||
-      (filterStatus === "safe" && !isDue);
+  // Kelompokkan penagihan per kamar (bukan per penghuni)
+  const roomBillingList = rooms
+    .map((room) => {
+      const occupants = tenants.filter((t) => t.roomId === room.id);
+      if (occupants.length === 0) return null;
+      return {
+        room,
+        primary: occupants[0],
+        occupants,
+      };
+    })
+    .filter((item): item is NonNullable<typeof item> => item !== null)
+    .filter((item) => {
+      const matchProp =
+        filterProp === "all" || item.room.propertyId === filterProp;
+      const matchSearch =
+        item.room.nomorKamar
+          .toLowerCase()
+          .includes(searchQuery.toLowerCase()) ||
+        item.occupants.some(
+          (t) =>
+            t.nama.toLowerCase().includes(searchQuery.toLowerCase()) ||
+            t.noHp.includes(searchQuery)
+        );
+      const daysLeft = getDaysUntil(item.primary.jatuhTempoBerikutnya);
+      const isDue = daysLeft <= 7;
+      const matchStatus =
+        filterStatus === "all" ||
+        (filterStatus === "due" && isDue) ||
+        (filterStatus === "safe" && !isDue);
 
-    return matchProp && matchSearch && matchStatus;
-  });
+      return matchProp && matchSearch && matchStatus;
+    });
 
   return (
     <div className="space-y-6">
@@ -63,6 +86,52 @@ export function BillingView({ searchQuery }: BillingViewProps) {
         </div>
       </div>
 
+      {/* Ringkasan Penagihan & Jadwal 3x Pengingat */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div className="bg-[#FFBD12] border-2 border-[#18191F] rounded-2xl shadow-[0px_4px_0px_#18191F] p-5">
+          <span className="text-xs font-mono font-bold uppercase">
+            Total Kamar Aktif
+          </span>
+          <div className="text-3xl font-black font-mono mt-2">
+            {roomBillingList.length}
+          </div>
+          <p className="text-xs font-bold mt-1">Kamar berpenghuni</p>
+        </div>
+
+        <div className="bg-[#F95A2C] text-[#FFFFFF] border-2 border-[#18191F] rounded-2xl shadow-[0px_4px_0px_#18191F] p-5">
+          <span className="text-xs font-mono font-bold uppercase">
+            Perlu Ditagih / Terlambat
+          </span>
+          <div className="text-3xl font-black font-mono mt-2">
+            {
+              roomBillingList.filter(
+                (i) => getDaysUntil(i.primary.jatuhTempoBerikutnya) <= 7
+              ).length
+            }
+          </div>
+          <p className="text-xs font-bold mt-1 opacity-90">
+            Menunggu pelunasan
+          </p>
+        </div>
+
+        <div className="bg-[#00C6AE] border-2 border-[#18191F] rounded-2xl shadow-[0px_4px_0px_#18191F] p-5 flex flex-col justify-between">
+          <span className="text-xs font-mono font-bold uppercase">
+            Jadwal 3x Pengingat Wablas
+          </span>
+          <div className="flex flex-wrap items-center gap-1.5 mt-2">
+            {reminderDays.map((day, idx) => (
+              <span
+                key={`${day}-${idx}`}
+                className="px-2.5 py-1 bg-[#FFFFFF] border-2 border-[#18191F] rounded-lg text-xs font-mono font-black"
+              >
+                #{idx + 1}: Tgl {day}
+              </span>
+            ))}
+          </div>
+          <p className="text-xs font-bold mt-2">Otomatis jam 08:00 WIB</p>
+        </div>
+      </div>
+
       {/* Status Filter Pills */}
       <div className="flex flex-wrap gap-2">
         {(
@@ -87,14 +156,113 @@ export function BillingView({ searchQuery }: BillingViewProps) {
         ))}
       </div>
 
-      {/* Billing Table */}
-      <div className="brutal-card overflow-hidden">
+      {/* Mobile Card List (Rapi tanpa scroll horizontal) */}
+      <div className="md:hidden space-y-4">
+        {roomBillingList.length === 0 ? (
+          <div className="brutal-card p-8 text-center font-bold">
+            Tidak ada data penagihan.
+          </div>
+        ) : (
+          roomBillingList.map(({ room, primary, occupants }) => {
+            const prop = properties.find((p) => p.id === room.propertyId);
+            const tarif =
+              primary.tipeSewa === "bulanan"
+                ? room.hargaBulanan
+                : room.hargaTahunan;
+            const daysLeft = getDaysUntil(primary.jatuhTempoBerikutnya);
+
+            return (
+              <div key={room.id} className="brutal-card p-4 space-y-3">
+                <div className="flex items-start justify-between gap-2 pb-2.5 border-b-2 border-[#18191F]">
+                  <div>
+                    <div className="font-mono font-black text-sm">
+                      Kamar {room.nomorKamar} ({primary.tipeSewa})
+                    </div>
+                    <div className="text-xs font-bold text-[#555555]">
+                      {prop?.nama}
+                    </div>
+                  </div>
+                  {daysLeft < 0 ? (
+                    <span className="text-[11px] font-mono font-bold px-2.5 py-0.5 bg-[#F95A2C] text-[#FFFFFF] border border-[#18191F] rounded-full whitespace-nowrap">
+                      Terlambat {Math.abs(daysLeft)} hr
+                    </span>
+                  ) : daysLeft <= 7 ? (
+                    <span className="text-[11px] font-mono font-bold px-2.5 py-0.5 bg-[#FFBD12] border border-[#18191F] rounded-full whitespace-nowrap">
+                      {daysLeft === 0 ? "Hari ini" : `H-${daysLeft}`}
+                    </span>
+                  ) : (
+                    <span className="text-[11px] font-mono font-bold px-2.5 py-0.5 bg-[#00C6AE] border border-[#18191F] rounded-full whitespace-nowrap">
+                      Aman
+                    </span>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-2 gap-2 text-xs">
+                  <div>
+                    <span className="text-[#555555] block">Penghuni</span>
+                    <span className="font-black">
+                      {occupants.map((o) => o.nama).join(", ")}
+                    </span>
+                  </div>
+                  <div className="text-right">
+                    <span className="text-[#555555] block">Tagihan</span>
+                    <span className="font-mono font-black">
+                      {formatRupiah(tarif)}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="text-xs font-mono font-bold text-[#555555]">
+                  Jatuh Tempo: {formatTanggalIndo(primary.jatuhTempoBerikutnya)}
+                </div>
+
+                {daysLeft <= 0 && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {reminderDays.map((day, idx) => {
+                      const sent = todayDate >= day;
+                      return (
+                        <span
+                          key={`${room.id}-mob-${idx}`}
+                          className={`text-[10px] font-mono font-bold px-2 py-0.5 border border-[#18191F] rounded whitespace-nowrap ${
+                            sent
+                              ? "bg-[#00C6AE] text-[#18191F]"
+                              : "bg-[#FFFFFF] text-[#777777]"
+                          }`}
+                        >
+                          {sent ? `Terkirim Tgl ${day}` : `Jadwal Tgl ${day}`}
+                        </span>
+                      );
+                    })}
+                  </div>
+                )}
+
+                <button
+                  type="button"
+                  disabled={daysLeft > 0}
+                  onClick={() => setRenewTenant(primary)}
+                  className={`w-full py-2.5 text-xs font-black brutal-btn flex items-center justify-center gap-1.5 ${
+                    daysLeft > 0
+                      ? "bg-[#E5E5E5] text-[#888888] cursor-not-allowed opacity-70"
+                      : "bg-[#18191F] text-[#FFFFFF]"
+                  }`}
+                >
+                  <IconCheck size={14} />{" "}
+                  {daysLeft > 0 ? "Belum Jatuh Tempo" : "Tandai Lunas"}
+                </button>
+              </div>
+            );
+          })
+        )}
+      </div>
+
+      {/* Desktop Billing Table */}
+      <div className="hidden md:block brutal-card overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="bg-[#FFBD12] border-b-2 border-[#18191F] text-xs font-mono uppercase">
+                <th className="p-3.5 font-black">Kamar &amp; Properti</th>
                 <th className="p-3.5 font-black">Penghuni</th>
-                <th className="p-3.5 font-black">Properti & Kamar</th>
                 <th className="p-3.5 font-black">Tagihan</th>
                 <th className="p-3.5 font-black">Jatuh Tempo</th>
                 <th className="p-3.5 font-black">Status</th>
@@ -102,71 +270,94 @@ export function BillingView({ searchQuery }: BillingViewProps) {
               </tr>
             </thead>
             <tbody className="divide-y-2 divide-[#18191F] text-sm">
-              {filteredTenants.length === 0 ? (
+              {roomBillingList.length === 0 ? (
                 <tr>
                   <td colSpan={6} className="p-8 text-center font-bold">
                     Tidak ada data penagihan.
                   </td>
                 </tr>
               ) : (
-                filteredTenants.map((tenant) => {
-                  const prop = properties.find(
-                    (p) => p.id === tenant.propertyId
-                  );
-                  const room = rooms.find((r) => r.id === tenant.roomId);
-                  const tarif = room
-                    ? tenant.tipeSewa === "bulanan"
+                roomBillingList.map(({ room, primary, occupants }) => {
+                  const prop = properties.find((p) => p.id === room.propertyId);
+                  const tarif =
+                    primary.tipeSewa === "bulanan"
                       ? room.hargaBulanan
-                      : room.hargaTahunan
-                    : 0;
-                  const daysLeft = getDaysUntil(tenant.jatuhTempoBerikutnya);
+                      : room.hargaTahunan;
+                  const daysLeft = getDaysUntil(primary.jatuhTempoBerikutnya);
 
                   return (
-                    <tr key={tenant.id} className="hover:bg-[#FFF4F1]">
+                    <tr key={room.id} className="hover:bg-[#FFF4F1]">
                       <td className="p-3.5">
-                        <div className="font-black">{tenant.nama}</div>
-                        <div className="text-xs font-mono text-[#555555] flex items-center gap-1 mt-0.5">
-                          <IconPhone size={12} /> {tenant.noHp}
+                        <div className="font-mono font-black">
+                          Kamar {room.nomorKamar} ({primary.tipeSewa})
+                        </div>
+                        <div className="text-xs font-bold text-[#555555]">
+                          {prop?.nama}
                         </div>
                       </td>
                       <td className="p-3.5">
-                        <div className="font-bold">{prop?.nama}</div>
-                        <div className="text-xs font-mono">
-                          Kamar {room?.nomorKamar} ({tenant.tipeSewa})
+                        <div className="font-black">
+                          {occupants.map((o) => o.nama).join(", ")}
+                        </div>
+                        <div className="text-xs font-mono text-[#555555] flex items-center gap-1 mt-0.5">
+                          <IconPhone size={12} /> {primary.noHp}
                         </div>
                       </td>
                       <td className="p-3.5 font-mono font-black">
                         {formatRupiah(tarif)}
                       </td>
-                      <td className="p-3.5 font-mono text-xs font-bold">
-                        {formatTanggalIndo(tenant.jatuhTempoBerikutnya)}
+                      <td className="p-3.5 font-mono text-xs font-bold whitespace-nowrap">
+                        {formatTanggalIndo(primary.jatuhTempoBerikutnya)}
                       </td>
-                      <td className="p-3.5">
-                        {daysLeft < 0 ? (
-                          <span className="text-xs font-mono font-bold px-2.5 py-0.5 bg-[#F95A2C] text-[#FFFFFF] border border-[#18191F] rounded-full">
-                            Terlambat {Math.abs(daysLeft)} hr
-                          </span>
-                        ) : daysLeft <= 7 ? (
-                          <span className="text-xs font-mono font-bold px-2.5 py-0.5 bg-[#FFBD12] border border-[#18191F] rounded-full">
-                            {daysLeft === 0 ? "Hari ini" : `H-${daysLeft}`}
-                          </span>
-                        ) : (
-                          <span className="text-xs font-mono font-bold px-2.5 py-0.5 bg-[#00C6AE] border border-[#18191F] rounded-full">
-                            Aman
-                          </span>
-                        )}
+                      <td className="p-3.5 min-w-[240px]">
+                        <div className="flex flex-col items-start gap-1.5">
+                          {daysLeft < 0 ? (
+                            <span className="text-xs font-mono font-bold px-2.5 py-0.5 bg-[#F95A2C] text-[#FFFFFF] border border-[#18191F] rounded-full whitespace-nowrap">
+                              Terlambat {Math.abs(daysLeft)} hr
+                            </span>
+                          ) : daysLeft <= 7 ? (
+                            <span className="text-xs font-mono font-bold px-2.5 py-0.5 bg-[#FFBD12] border border-[#18191F] rounded-full whitespace-nowrap">
+                              {daysLeft === 0 ? "Hari ini" : `H-${daysLeft}`}
+                            </span>
+                          ) : (
+                            <span className="text-xs font-mono font-bold px-2.5 py-0.5 bg-[#00C6AE] border border-[#18191F] rounded-full whitespace-nowrap">
+                              Aman
+                            </span>
+                          )}
+                          {daysLeft <= 0 && (
+                            <div className="flex flex-wrap gap-1.5">
+                              {reminderDays.map((day, idx) => {
+                                const sent = todayDate >= day;
+                                return (
+                                  <span
+                                    key={`${room.id}-rem-${idx}`}
+                                    className={`text-[10px] font-mono font-bold px-2 py-0.5 border border-[#18191F] rounded whitespace-nowrap ${
+                                      sent
+                                        ? "bg-[#00C6AE] text-[#18191F]"
+                                        : "bg-[#FFFFFF] text-[#777777]"
+                                    }`}
+                                  >
+                                    {sent
+                                      ? `Terkirim Tgl ${day}`
+                                      : `Jadwal Tgl ${day}`}
+                                  </span>
+                                );
+                              })}
+                            </div>
+                          )}
+                        </div>
                       </td>
-                      <td className="p-3.5 text-right">
+                      <td className="p-3.5 text-right whitespace-nowrap">
                         <button
                           type="button"
                           disabled={daysLeft > 0}
-                          onClick={() => setRenewTenant(tenant)}
+                          onClick={() => setRenewTenant(primary)}
                           title={
                             daysLeft > 0
                               ? "Belum memasuki tanggal jatuh tempo"
                               : "Tandai lunas & perpanjang"
                           }
-                          className={`px-3.5 py-1.5 text-xs font-black brutal-btn inline-flex items-center gap-1.5 ${
+                          className={`px-3.5 py-1.5 text-xs font-black brutal-btn inline-flex items-center gap-1.5 whitespace-nowrap ${
                             daysLeft > 0
                               ? "bg-[#E5E5E5] text-[#888888] cursor-not-allowed opacity-70"
                               : "bg-[#18191F] text-[#FFFFFF]"
@@ -190,8 +381,14 @@ export function BillingView({ searchQuery }: BillingViewProps) {
           tenant={renewTenant}
           room={rooms.find((r) => r.id === renewTenant.roomId)}
           onClose={() => setRenewTenant(null)}
-          onConfirm={(months, metode, buktiBayar) => {
-            markTenantPaid(renewTenant.id, months, metode, buktiBayar);
+          onConfirm={(months, metode, tanggalBayar, buktiBayar) => {
+            markTenantPaid(
+              renewTenant.id,
+              months,
+              metode,
+              tanggalBayar,
+              buktiBayar
+            );
             setRenewTenant(null);
           }}
         />

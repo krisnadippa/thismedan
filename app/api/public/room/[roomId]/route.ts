@@ -21,6 +21,7 @@ export async function GET(
         (t.id IS NULL) AS "tersedia",
         p.nama AS "namaProperti",
         p.alamat AS "alamatProperti",
+        p.maps_url AS "mapsUrl",
         p.nama_admin AS "namaAdmin",
         p.nomor_admin AS "nomorAdmin"
       FROM rooms r

@@ -27,6 +27,7 @@ interface PublicRoomDetail {
   tersedia: boolean;
   namaProperti: string;
   alamatProperti: string;
+  mapsUrl?: string;
   namaAdmin: string;
   nomorAdmin: string;
 }
@@ -261,16 +262,16 @@ function RoomDetailContent() {
                 {room.alamatProperti}
               </p>
             </div>
-            <a
-              href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
-                `${room.namaProperti} ${room.alamatProperti}`
-              )}`}
-              target="_blank"
-              rel="noreferrer"
-              className="px-3.5 py-2 bg-[#FFBD12] text-xs font-black brutal-btn inline-flex items-center justify-center gap-1.5"
-            >
-              Buka Google Maps <IconArrowUpRight size={14} />
-            </a>
+            {room.mapsUrl && (
+              <a
+                href={room.mapsUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="px-3.5 py-2 bg-[#FFBD12] text-xs font-black brutal-btn inline-flex items-center justify-center gap-1.5"
+              >
+                Buka Google Maps <IconArrowUpRight size={14} />
+              </a>
+            )}
           </div>
         </div>
       </div>

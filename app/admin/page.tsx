@@ -10,6 +10,7 @@ import { TenantsView } from "@/components/TenantsView";
 import { BillingView } from "@/components/BillingView";
 import { ReportsView } from "@/components/ReportsView";
 import { FinanceView } from "@/components/FinanceView";
+import { SettingsView } from "@/components/SettingsView";
 
 function AdminApp() {
   const [activeTab, setActiveTab] = useState<NavTab>("dashboard");
@@ -54,6 +55,7 @@ function AdminApp() {
           <ReportsView searchQuery={searchQuery} />
         )}
         {activeTab === "keuangan" && <FinanceView />}
+        {activeTab === "pengaturan" && <SettingsView />}
       </AdminShell>
     </StoreProvider>
   );

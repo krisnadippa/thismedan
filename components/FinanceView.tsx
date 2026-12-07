@@ -21,8 +21,33 @@ const BULAN_SHORT = [
   "Des",
 ];
 
+function parseTxDetails(deskripsi: string) {
+  let text = deskripsi || "";
+  let metode = "-";
+  const metodeMatch = text.match(/^\[(Cash|Transfer|QRIS)\]\s*/i);
+  if (metodeMatch) {
+    metode = metodeMatch[1];
+    text = text.slice(metodeMatch[0].length);
+  }
+
+  let kamar = "-";
+  let penghuni = "-";
+  let keterangan = text;
+
+  const sewaMatch = text.match(
+    /^(Sewa|Perpanjangan)\s+(\d+\s+(?:bulan|tahun))\s+(?:kamar\s+)?(.+?)\s*\(([^)]+)\)/i
+  );
+  if (sewaMatch) {
+    keterangan = `${sewaMatch[1]} ${sewaMatch[2]}`;
+    kamar = sewaMatch[3].trim();
+    penghuni = sewaMatch[4].trim();
+  }
+
+  return { metode, kamar, penghuni, keterangan };
+}
+
 export function FinanceView() {
-  const { properties, transactions, addTransaction } = useStore();
+  const { properties, rooms, tenants, transactions, addTransaction } = useStore();
 
   const [selectedMonth, setSelectedMonth] = useState<string>(
     new Date().toISOString().slice(0, 7)
@@ -32,6 +57,7 @@ export function FinanceView() {
     Number(new Date().toISOString().slice(0, 4))
   );
   const [filterProp, setFilterProp] = useState<string>("all");
+  const [filterTipe, setFilterTipe] = useState<"all" | "pemasukan" | "pengeluaran">("all");
   const [showAdd, setShowAdd] = useState(false);
 
   // Form
@@ -47,7 +73,8 @@ export function FinanceView() {
   const filteredTx = transactions.filter((t) => {
     const matchMonth = !selectedMonth || t.tanggal.startsWith(selectedMonth);
     const matchProp = filterProp === "all" || t.propertyId === filterProp;
-    return matchMonth && matchProp;
+    const matchTipe = filterTipe === "all" || t.tipe === filterTipe;
+    return matchMonth && matchProp && matchTipe;
   });
 
   const totalPemasukan = filteredTx
@@ -118,7 +145,11 @@ export function FinanceView() {
             className="flex items-center gap-2 bg-[#FFFFFF] border-2 border-[#18191F] rounded-xl px-3.5 py-2 text-xs font-mono font-black shadow-[0px_2px_0px_#18191F]"
           >
             <IconCalendar size={15} />
-            <span>BULAN: {selectedMonth}</span>
+            <span>
+              {selectedMonth.length === 4
+                ? `TAHUNAN: ${selectedMonth}`
+                : `BULAN: ${selectedMonth}`}
+            </span>
           </button>
 
           {monthPickerOpen && (
@@ -142,6 +173,20 @@ export function FinanceView() {
                   <IconChevronRight size={14} />
                 </button>
               </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedMonth(String(pickerYear));
+                  setMonthPickerOpen(false);
+                }}
+                className={`w-full py-1.5 text-xs font-mono font-black rounded-lg border-2 ${
+                  selectedMonth === String(pickerYear)
+                    ? "bg-[#00C6AE] text-[#18191F] border-[#18191F]"
+                    : "bg-[#FFF4CC] text-[#18191F] border-[#18191F] hover:bg-[#FFBD12]"
+                }`}
+              >
+                Semua Bulan ({pickerYear})
+              </button>
               <div className="grid grid-cols-3 gap-1.5">
                 {BULAN_SHORT.map((label, idx) => {
                   const mm = String(idx + 1).padStart(2, "0");
@@ -181,6 +226,18 @@ export function FinanceView() {
               {p.nama}
             </option>
           ))}
+        </select>
+
+        <select
+          value={filterTipe}
+          onChange={(e) =>
+            setFilterTipe(e.target.value as "all" | "pemasukan" | "pengeluaran")
+          }
+          className="px-3 py-2 text-xs font-bold brutal-input"
+        >
+          <option value="all">Semua Transaksi</option>
+          <option value="pemasukan">Semua Pemasukan</option>
+          <option value="pengeluaran">Semua Pengeluaran</option>
         </select>
       </div>
 
@@ -250,28 +307,55 @@ export function FinanceView() {
               <tr className="bg-[#111111] text-[#FFFFFF] text-xs font-mono uppercase">
                 <th className="p-3.5 font-bold">Tanggal</th>
                 <th className="p-3.5 font-bold">Properti</th>
+                <th className="p-3.5 font-bold">Kamar</th>
+                <th className="p-3.5 font-bold">Penghuni</th>
+                <th className="p-3.5 font-bold">Metode</th>
                 <th className="p-3.5 font-bold">Kategori</th>
-                <th className="p-3.5 font-bold">Deskripsi</th>
                 <th className="p-3.5 font-bold text-right">Jumlah</th>
               </tr>
             </thead>
             <tbody className="divide-y-2 divide-[#111111] text-sm">
               {filteredTx.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="p-8 text-center font-bold">
+                  <td colSpan={7} className="p-8 text-center font-bold">
                     Belum ada transaksi pada bulan {selectedMonth}.
                   </td>
                 </tr>
               ) : (
                 filteredTx.map((tx) => {
                   const prop = properties.find((p) => p.id === tx.propertyId);
+                  const details = parseTxDetails(tx.deskripsi);
+                  const matchedTenant =
+                    details.penghuni !== "-"
+                      ? tenants.find(
+                          (t) =>
+                            t.propertyId === tx.propertyId &&
+                            t.nama.toLowerCase() ===
+                              details.penghuni.toLowerCase()
+                        )
+                      : undefined;
+                  const latestRoom = matchedTenant
+                    ? rooms.find((r) => r.id === matchedTenant.roomId)
+                    : undefined;
+                  const displayKamar = latestRoom?.nomorKamar ?? details.kamar;
                   return (
                     <tr key={tx.id} className="hover:bg-[#FFFDF7]">
-                      <td className="p-3.5 font-mono text-xs font-bold">
+                      <td className="p-3.5 font-mono text-xs font-bold whitespace-nowrap">
                         {tx.tanggal}
                       </td>
                       <td className="p-3.5 font-bold text-xs">
                         {prop?.nama ?? "-"}
+                      </td>
+                      <td className="p-3.5 font-mono text-xs font-black">
+                        {displayKamar}
+                      </td>
+                      <td className="p-3.5 text-xs font-bold">
+                        {details.penghuni}
+                      </td>
+                      <td className="p-3.5">
+                        <span className="text-[11px] font-mono font-bold px-2 py-0.5 bg-[#FFF4CC] border border-[#111111] rounded">
+                          {details.metode}
+                        </span>
                       </td>
                       <td className="p-3.5">
                         <span
@@ -283,9 +367,11 @@ export function FinanceView() {
                         >
                           {tx.kategori}
                         </span>
+                        <div className="text-[11px] text-[#555555] mt-0.5">
+                          {details.keterangan}
+                        </div>
                       </td>
-                      <td className="p-3.5 text-sm">{tx.deskripsi}</td>
-                      <td className="p-3.5 text-right font-mono font-black">
+                      <td className="p-3.5 text-right font-mono font-black whitespace-nowrap">
                         {tx.tipe === "pemasukan" ? "+" : "-"}{" "}
                         {formatRupiah(tx.jumlah)}
                       </td>

@@ -3,17 +3,24 @@
 import React, { useState } from "react";
 import { useStore } from "@/lib/store";
 import { formatRupiah, getDaysUntil, Tenant } from "@/lib/types";
-import { IconCheck, IconChevronLeft, IconPhone } from "./Icons";
+import { compressImage } from "@/lib/image";
+import { IconCheck, IconChevronLeft, IconPhone, IconUpload } from "./Icons";
 
 interface TenantsViewProps {
   searchQuery: string;
 }
 
 export function TenantsView({ searchQuery }: TenantsViewProps) {
-  const { properties, rooms, tenants, reports, transactions } = useStore();
+  const { properties, rooms, tenants, reports, transactions, updateTenant } =
+    useStore();
 
   const [filterProp, setFilterProp] = useState<string>("all");
   const [selectedTenant, setSelectedTenant] = useState<Tenant | null>(null);
+  const [isEditing, setIsEditing] = useState(false);
+  const [editNama, setEditNama] = useState("");
+  const [editHp, setEditHp] = useState("");
+  const [editCatatan, setEditCatatan] = useState("");
+  const [editFotoKtp, setEditFotoKtp] = useState("");
 
   const filteredTenants = tenants.filter((t) => {
     const matchesProp = filterProp === "all" || t.propertyId === filterProp;
@@ -130,15 +137,147 @@ export function TenantsView({ searchQuery }: TenantsViewProps) {
               </div>
             )}
 
-            <div className="flex flex-wrap items-center justify-end gap-3 pt-4 border-t-2 border-[#18191F]">
-              <button
-                type="button"
-                onClick={() => setSelectedTenant(null)}
-                className="px-5 py-2.5 bg-[#FFFFFF] text-xs font-black brutal-btn"
+            {selectedTenant.fotoKtp && !isEditing && (
+              <div className="p-3.5 bg-[#FFF4F1] border-2 border-[#18191F] rounded-xl space-y-2">
+                <span className="text-xs font-bold uppercase block">
+                  Foto KTP Penghuni
+                </span>
+                <img
+                  src={selectedTenant.fotoKtp}
+                  alt={`KTP ${selectedTenant.nama}`}
+                  className="w-full max-h-56 object-contain rounded-xl border-2 border-[#18191F] bg-[#FFFFFF]"
+                />
+              </div>
+            )}
+
+            {isEditing ? (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  updateTenant(selectedTenant.id, {
+                    nama: editNama.trim() || selectedTenant.nama,
+                    noHp: editHp.trim() || selectedTenant.noHp,
+                    catatan: editCatatan.trim(),
+                    fotoKtp: editFotoKtp,
+                  });
+                  setSelectedTenant({
+                    ...selectedTenant,
+                    nama: editNama.trim() || selectedTenant.nama,
+                    noHp: editHp.trim() || selectedTenant.noHp,
+                    catatan: editCatatan.trim(),
+                    fotoKtp: editFotoKtp,
+                  });
+                  setIsEditing(false);
+                }}
+                className="p-4 bg-[#FFF4CC] border-2 border-[#18191F] rounded-xl space-y-3"
               >
-                Tutup Detail
-              </button>
-            </div>
+                <h4 className="text-sm font-black uppercase">
+                  Edit Data &amp; Foto KTP
+                </h4>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-bold mb-1">Nama</label>
+                    <input
+                      type="text"
+                      required
+                      value={editNama}
+                      onChange={(e) => setEditNama(e.target.value)}
+                      className="w-full px-3 py-2 text-xs brutal-input"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold mb-1">
+                      No. HP / WA
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={editHp}
+                      onChange={(e) => setEditHp(e.target.value)}
+                      className="w-full px-3 py-2 text-xs brutal-input font-mono"
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label className="block text-xs font-bold mb-1">Catatan</label>
+                  <input
+                    type="text"
+                    value={editCatatan}
+                    onChange={(e) => setEditCatatan(e.target.value)}
+                    className="w-full px-3 py-2 text-xs brutal-input"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold mb-1">
+                    Foto KTP
+                  </label>
+                  <label className="flex items-center gap-2 px-3 py-2.5 bg-[#FFFFFF] border-2 border-dashed border-[#18191F] rounded-xl cursor-pointer text-xs font-bold">
+                    <IconUpload size={15} />
+                    <span>
+                      {editFotoKtp
+                        ? "Foto KTP siap (klik untuk ganti)"
+                        : "Upload foto KTP"}
+                    </span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0];
+                        if (!file) return;
+                        try {
+                          const compressed = await compressImage(file, 800, 0.72);
+                          setEditFotoKtp(compressed);
+                        } catch {
+                          // Abaikan
+                        }
+                      }}
+                    />
+                  </label>
+                </div>
+                <div className="flex justify-end gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => setIsEditing(false)}
+                    className="px-4 py-2 bg-[#FFFFFF] text-xs font-bold brutal-btn"
+                  >
+                    Batal
+                  </button>
+                  <button
+                    type="submit"
+                    className="px-4 py-2 bg-[#00C6AE] text-xs font-black brutal-btn"
+                  >
+                    Simpan Perubahan
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <div className="flex flex-wrap items-center justify-end gap-3 pt-4 border-t-2 border-[#18191F]">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditNama(selectedTenant.nama);
+                    setEditHp(selectedTenant.noHp);
+                    setEditCatatan(selectedTenant.catatan || "");
+                    setEditFotoKtp(selectedTenant.fotoKtp || "");
+                    setIsEditing(true);
+                  }}
+                  className="px-5 py-2.5 bg-[#FFBD12] text-xs font-black brutal-btn"
+                >
+                  Edit Penghuni / Upload KTP
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsEditing(false);
+                    setSelectedTenant(null);
+                  }}
+                  className="px-5 py-2.5 bg-[#FFFFFF] text-xs font-black brutal-btn"
+                >
+                  Tutup Detail
+                </button>
+              </div>
+            )}
           </div>
         </div>
 
@@ -274,8 +413,73 @@ export function TenantsView({ searchQuery }: TenantsViewProps) {
         </select>
       </div>
 
-      {/* Tenants List */}
-      <div className="brutal-card overflow-hidden">
+      {/* Mobile Card List (Tanpa scroll horizontal) */}
+      <div className="md:hidden space-y-3.5">
+        {filteredTenants.length === 0 ? (
+          <div className="brutal-card p-8 text-center font-bold">
+            Tidak ada penghuni ditemukan.
+          </div>
+        ) : (
+          filteredTenants.map((tenant) => {
+            const prop = properties.find((p) => p.id === tenant.propertyId);
+            const room = rooms.find((r) => r.id === tenant.roomId);
+            const daysLeft = getDaysUntil(tenant.jatuhTempoBerikutnya);
+            const isDue = tenant.tipeSewa === "bulanan" && daysLeft <= 7;
+
+            return (
+              <div key={tenant.id} className="brutal-card p-4 space-y-3">
+                <div className="flex items-start justify-between gap-2 pb-2 border-b-2 border-[#18191F]">
+                  <div>
+                    <div className="font-black text-base">{tenant.nama}</div>
+                    <div className="text-xs font-mono text-[#555555] flex items-center gap-1 mt-0.5">
+                      <IconPhone size={12} /> {tenant.noHp}
+                    </div>
+                  </div>
+                  {daysLeft < 0 ? (
+                    <span className="text-[11px] font-mono font-bold px-2.5 py-0.5 bg-[#F95A2C] text-[#FFFFFF] border border-[#18191F] rounded-full whitespace-nowrap">
+                      Terlambat {Math.abs(daysLeft)} hr
+                    </span>
+                  ) : isDue ? (
+                    <span className="text-[11px] font-mono font-bold px-2.5 py-0.5 bg-[#FFBD12] border border-[#18191F] rounded-full whitespace-nowrap">
+                      {daysLeft === 0 ? "Hari ini" : `H-${daysLeft}`}
+                    </span>
+                  ) : (
+                    <span className="text-[11px] font-mono font-bold px-2.5 py-0.5 bg-[#00C6AE] border border-[#18191F] rounded-full whitespace-nowrap">
+                      Aman
+                    </span>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-2 gap-2 text-xs">
+                  <div>
+                    <span className="text-[#555555] block">Properti &amp; Kamar</span>
+                    <span className="font-bold">
+                      {prop?.nama} ({room?.nomorKamar})
+                    </span>
+                  </div>
+                  <div className="text-right">
+                    <span className="text-[#555555] block">Jatuh Tempo</span>
+                    <span className="font-mono font-bold">
+                      {tenant.jatuhTempoBerikutnya}
+                    </span>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setSelectedTenant(tenant)}
+                  className="w-full py-2 bg-[#FFFFFF] text-xs font-black brutal-btn"
+                >
+                  Lihat Detail
+                </button>
+              </div>
+            );
+          })
+        )}
+      </div>
+
+      {/* Desktop Tenants Table */}
+      <div className="hidden md:block brutal-card overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>

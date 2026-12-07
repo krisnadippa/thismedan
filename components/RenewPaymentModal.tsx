@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import { formatRupiah, PaymentMethod, Room, Tenant } from "@/lib/types";
 import { compressImage } from "@/lib/image";
 import { IconCheck, IconUpload, IconX } from "./Icons";
+import { BrutalCalendar } from "./BrutalCalendar";
 
 interface RenewPaymentModalProps {
   tenant: Tenant;
@@ -12,6 +13,7 @@ interface RenewPaymentModalProps {
   onConfirm: (
     months: number,
     metodePembayaran: PaymentMethod,
+    tanggalBayar: string,
     buktiBayar?: string
   ) => void;
 }
@@ -24,6 +26,9 @@ export function RenewPaymentModal({
 }: RenewPaymentModalProps) {
   const [months, setMonths] = useState<number>(1);
   const [metode, setMetode] = useState<PaymentMethod>("Cash");
+  const [tanggalBayar, setTanggalBayar] = useState<string>(
+    new Date().toISOString().split("T")[0]
+  );
   const [buktiBayar, setBuktiBayar] = useState<string>("");
 
   const unitPrice = room
@@ -70,27 +75,18 @@ export function RenewPaymentModal({
           <label className="block text-xs font-bold uppercase mb-1.5">
             Durasi Perpanjangan ({tenant.tipeSewa === "bulanan" ? "Bulan" : "Tahun"})
           </label>
-          <div className="flex items-center gap-2">
-            {[1, 2, 3, 4, 6].map((n) => (
-              <button
-                key={n}
-                type="button"
-                onClick={() => setMonths(n)}
-                className={`px-3 py-1.5 text-xs font-mono font-black border-2 border-[#18191F] rounded-xl ${
-                  months === n ? "bg-[#FFBD12]" : "bg-[#FFFFFF]"
-                }`}
-              >
-                {n}
-              </button>
-            ))}
+          <div className="flex items-center gap-3">
             <input
               type="number"
               min={1}
               max={60}
               value={months}
               onChange={(e) => setMonths(Math.max(1, Number(e.target.value) || 1))}
-              className="w-16 px-2 py-1.5 text-xs font-mono font-black brutal-input text-center"
+              className="w-24 px-3 py-2 text-sm font-mono font-black brutal-input text-center"
             />
+            <span className="text-xs font-mono font-bold">
+              {tenant.tipeSewa === "bulanan" ? "Bulan" : "Tahun"}
+            </span>
           </div>
         </div>
 
@@ -99,6 +95,13 @@ export function RenewPaymentModal({
           <span className="font-mono font-black text-base">
             {formatRupiah(totalAmount)}
           </span>
+        </div>
+
+        <div>
+          <label className="block text-xs font-bold uppercase mb-1.5">
+            Tanggal Bayar
+          </label>
+          <BrutalCalendar value={tanggalBayar} onChange={setTanggalBayar} />
         </div>
 
         <div>
@@ -158,7 +161,9 @@ export function RenewPaymentModal({
           </button>
           <button
             type="button"
-            onClick={() => onConfirm(months, metode, buktiBayar || undefined)}
+            onClick={() =>
+              onConfirm(months, metode, tanggalBayar, buktiBayar || undefined)
+            }
             className="px-4 py-2 bg-[#00C6AE] text-[#18191F] text-xs font-black brutal-btn flex items-center gap-1.5"
           >
             <IconCheck size={14} /> Lanjut & Tandai Lunas

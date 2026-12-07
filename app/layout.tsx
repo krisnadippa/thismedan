@@ -2,8 +2,15 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "KOSTMEDAN — Admin Dashboard",
-  description: "Sistem manajemen properti kos, kamar, penghuni, laporan, dan keuangan.",
+  title: "KOSTMEDAN — Hunian Kost Kota Medan",
+  description:
+    "Temukan kamar kost nyaman, bersih, dan siap huni di Kota Medan dengan ketersediaan real-time.",
+  openGraph: {
+    title: "KOSTMEDAN — Hunian Kost Kota Medan",
+    description:
+      "Temukan kamar kost nyaman, bersih, dan siap huni di Kota Medan dengan ketersediaan real-time.",
+    type: "website",
+  },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

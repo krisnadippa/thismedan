@@ -24,19 +24,41 @@ export async function GET(request: Request) {
   }
 
   const today = new Date();
-  const tomorrow = new Date(today);
-  tomorrow.setDate(today.getDate() + 1);
-
   const fmt = (d: Date) =>
     `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(
       d.getDate()
     ).padStart(2, "0")}`;
 
-  const hariH = fmt(today);
-  const hMinus1 = fmt(tomorrow);
+  const hariIni = fmt(today);
+  const currentDayOfMonth = today.getDate();
 
   try {
     const sql = getDb();
+
+    let reminderDays = [1, 5, 10];
+    try {
+      const settingsRows = await sql`
+        SELECT reminder_days AS "reminderDays" FROM app_settings WHERE id = 'default' LIMIT 1
+      `;
+      if (
+        settingsRows.length > 0 &&
+        Array.isArray(settingsRows[0].reminderDays)
+      ) {
+        reminderDays = settingsRows[0].reminderDays.map(Number);
+      }
+    } catch {
+      // Gunakan default [1, 5, 10]
+    }
+
+    if (!reminderDays.includes(currentDayOfMonth)) {
+      return NextResponse.json({
+        ok: true,
+        skipped: true,
+        reason: `Hari ini tanggal ${currentDayOfMonth}, bukan jadwal pengingat (${reminderDays.join(", ")}).`,
+        sentCount: 0,
+      });
+    }
+
     const dueTenants = await sql`
       SELECT
         t.nama,
@@ -54,28 +76,27 @@ export async function GET(request: Request) {
       FROM tenants t
       JOIN rooms r ON r.id = t.room_id
       JOIN properties p ON p.id = t.property_id
-      WHERE t.jatuh_tempo_berikutnya::text IN (${hariH}, ${hMinus1})
+      WHERE t.jatuh_tempo_berikutnya <= ${hariIni}::date
     `;
 
     const results = [];
     for (const tenant of dueTenants) {
-      const isHariH = tenant.jatuhTempo === hariH;
       const tagihan =
         tenant.tipeSewa === "bulanan"
           ? tenant.hargaBulanan
           : tenant.hargaTahunan;
       const nominal = new Intl.NumberFormat("id-ID").format(tagihan);
+      const reminderIndex = reminderDays.indexOf(currentDayOfMonth) + 1;
 
       const message =
         `Halo *${tenant.nama}*,\n\n` +
-        `Ini adalah pengingat pembayaran sewa kamar kost Anda:\n\n` +
+        `Ini adalah *Pengingat ke-${reminderIndex}* pembayaran sewa kamar kost Anda:\n\n` +
         `*Properti:* ${tenant.namaProperti}\n` +
         `*Alamat:* ${tenant.alamatProperti}\n` +
         `*Kamar:* ${tenant.nomorKamar}\n` +
         `*Tipe Sewa:* ${tenant.tipeSewa === "bulanan" ? "Bulanan" : "Tahunan"}\n` +
         `*Tanggal Masuk:* ${tenant.tanggalMasuk}\n` +
         `*Jatuh Tempo:* ${tenant.jatuhTempo}\n` +
-        `*Status:* ${isHariH ? "Jatuh Tempo Hari Ini" : "H-1 (Jatuh Tempo Besok)"}\n` +
         `*Total Tagihan:* Rp ${nominal}\n\n` +
         `Mohon segera melakukan pembayaran dan kirimkan bukti transfer ke admin:\n` +
         `*Admin:* ${tenant.namaAdmin} (${tenant.nomorAdmin})\n\n` +
@@ -87,7 +108,8 @@ export async function GET(request: Request) {
 
     return NextResponse.json({
       ok: true,
-      checkedDates: { hariH, hMinus1 },
+      hariIni,
+      reminderDays,
       sentCount: results.length,
       results,
     });

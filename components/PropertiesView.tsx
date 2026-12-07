@@ -24,17 +24,28 @@ export function PropertiesView({
   searchQuery,
   onOpenRooms,
 }: PropertiesViewProps) {
-  const { properties, rooms, tenants, addProperty, updateProperty, deleteProperty } =
-    useStore();
+  const {
+    properties,
+    rooms,
+    tenants,
+    isSyncing,
+    addProperty,
+    updateProperty,
+    deleteProperty,
+  } = useStore();
 
   const [formMode, setFormMode] = useState<"none" | "add" | "edit">("none");
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [confirmDeleteProp, setConfirmDeleteProp] = useState<Property | null>(
+    null
+  );
 
   const [propNama, setPropNama] = useState("");
   const [propAlamat, setPropAlamat] = useState("");
   const [propAdmin, setPropAdmin] = useState("");
   const [propNoAdmin, setPropNoAdmin] = useState("");
   const [propGambar, setPropGambar] = useState("");
+  const [propMapsUrl, setPropMapsUrl] = useState("");
 
   const openAdd = () => {
     setEditingId(null);
@@ -43,6 +54,7 @@ export function PropertiesView({
     setPropAdmin("");
     setPropNoAdmin("");
     setPropGambar("");
+    setPropMapsUrl("");
     setFormMode("add");
   };
 
@@ -53,6 +65,7 @@ export function PropertiesView({
     setPropAdmin(prop.namaAdmin);
     setPropNoAdmin(prop.nomorAdmin);
     setPropGambar(prop.gambar);
+    setPropMapsUrl(prop.mapsUrl || "");
     setFormMode("edit");
   };
 
@@ -67,20 +80,21 @@ export function PropertiesView({
     }
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!propNama.trim() || !propAlamat.trim()) return;
+    if (!propNama.trim() || !propAlamat.trim() || isSyncing) return;
     const payload = {
       nama: propNama.trim(),
       alamat: propAlamat.trim(),
       namaAdmin: propAdmin.trim() || "Admin Kost",
       nomorAdmin: propNoAdmin.trim() || "-",
       gambar: propGambar,
+      mapsUrl: propMapsUrl.trim(),
     };
     if (formMode === "edit" && editingId) {
-      updateProperty(editingId, payload);
+      await updateProperty(editingId, payload);
     } else {
-      addProperty(payload);
+      await addProperty(payload);
     }
     setFormMode("none");
   };
@@ -170,6 +184,19 @@ export function PropertiesView({
                 className="w-full px-4 py-2.5 text-sm brutal-input"
               />
             </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold uppercase mb-1.5">
+              Link Google Maps (Opsional)
+            </label>
+            <input
+              type="url"
+              value={propMapsUrl}
+              onChange={(e) => setPropMapsUrl(e.target.value)}
+              placeholder="https://maps.google.com/..."
+              className="w-full px-4 py-2.5 text-sm brutal-input font-mono"
+            />
           </div>
 
           <div>
@@ -372,7 +399,7 @@ export function PropertiesView({
                   </button>
                   <button
                     type="button"
-                    onClick={() => deleteProperty(prop.id)}
+                    onClick={() => setConfirmDeleteProp(prop)}
                     className="flex-1 py-2 bg-[#F95A2C] text-[#FFFFFF] text-xs font-black brutal-btn"
                   >
                     Hapus
@@ -383,6 +410,53 @@ export function PropertiesView({
           })}
         </div>
       )}
+
+      {/* Modal Konfirmasi Hapus Properti */}
+      {confirmDeleteProp && (() => {
+        const propRoomCount = rooms.filter(
+          (r) => r.propertyId === confirmDeleteProp.id
+        ).length;
+        const propTenantCount = tenants.filter(
+          (t) => t.propertyId === confirmDeleteProp.id
+        ).length;
+
+        return (
+          <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+            <div className="bg-[#FFF4F1] border-2 border-[#18191F] rounded-2xl shadow-[0px_6px_0px_#18191F] w-full max-w-md p-6 space-y-4">
+              <h3 className="text-lg font-black">Konfirmasi Hapus Properti</h3>
+              <p className="text-sm text-[#333333]">
+                Yakin ingin menghapus properti{" "}
+                <span className="font-black">{confirmDeleteProp.nama}</span>?
+              </p>
+              <div className="p-3 bg-[#FFBD12] border-2 border-[#18191F] rounded-xl text-xs font-bold">
+                Peringatan: Menghapus properti ini akan otomatis menghapus{" "}
+                <span className="font-black">{propRoomCount} kamar</span> dan{" "}
+                <span className="font-black">{propTenantCount} penghuni</span>{" "}
+                yang terdaftar di dalamnya.
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setConfirmDeleteProp(null)}
+                  className="px-4 py-2 bg-[#FFFFFF] text-xs font-bold brutal-btn"
+                >
+                  Batal
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    deleteProperty(confirmDeleteProp.id);
+                    setConfirmDeleteProp(null);
+                  }}
+                  className="px-4 py-2 bg-[#F95A2C] text-[#FFFFFF] text-xs font-black brutal-btn"
+                >
+                  Ya, Hapus Properti
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 }
