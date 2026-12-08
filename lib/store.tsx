@@ -203,7 +203,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     metodePembayaran: PaymentMethod = "Cash",
     buktiBayar?: string,
     tanggalBayar?: string,
-    overrideNextDue?: string
+    overrideNextDue?: string,
+    customInitialAmount?: number
   ) => {
     const durasiCount = Math.max(0, durasi);
     const dueDay = state.billingSettings?.dueDay || 1;
