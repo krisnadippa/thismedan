@@ -59,9 +59,9 @@ interface StoreContextValue extends AppState {
   addReport: (report: Omit<TenantReport, "id" | "status">) => void;
   updateReportStatus: (reportId: string, status: ReportStatus) => void;
   deleteReport: (reportId: string) => void;
-  addTransaction: (tx: Omit<FinanceTransaction, "id">) => void;
-  updateTransaction: (id: string, tx: Omit<FinanceTransaction, "id">) => void;
-  deleteTransaction: (txId: string) => void;
+  addTransaction: (tx: Omit<FinanceTransaction, "id">) => Promise<boolean>;
+  updateTransaction: (id: string, tx: Omit<FinanceTransaction, "id">) => Promise<boolean>;
+  deleteTransaction: (txId: string) => Promise<boolean>;
 }
 
 const INITIAL_DATA: AppState = {
@@ -395,7 +395,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     syncMutation("deleteReport", { id: reportId });
   };
 
-  const addTransaction = (tx: Omit<FinanceTransaction, "id">) => {
+  const addTransaction = async (tx: Omit<FinanceTransaction, "id">) => {
     const newTx: FinanceTransaction = {
       ...tx,
       id: `tx-${Date.now()}`,
@@ -404,10 +404,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       ...prev,
       transactions: [newTx, ...prev.transactions],
     }));
-    syncMutation("addTransaction", newTx, "Transaksi berhasil dicatat");
+    return syncMutation("addTransaction", newTx, "Transaksi berhasil dicatat");
   };
 
-  const updateTransaction = (
+  const updateTransaction = async (
     id: string,
     tx: Omit<FinanceTransaction, "id">
   ) => {
@@ -417,19 +417,19 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         t.id === id ? { ...t, ...tx } : t
       ),
     }));
-    syncMutation(
+    return syncMutation(
       "updateTransaction",
       { id, ...tx },
       "Transaksi berhasil diperbarui"
     );
   };
 
-  const deleteTransaction = (txId: string) => {
+  const deleteTransaction = async (txId: string) => {
     setState((prev) => ({
       ...prev,
       transactions: prev.transactions.filter((t) => t.id !== txId),
     }));
-    syncMutation("deleteTransaction", { id: txId }, "Transaksi berhasil dihapus");
+    return syncMutation("deleteTransaction", { id: txId }, "Transaksi berhasil dihapus");
   };
 
   const updateBillingSettings = (settings: BillingSettings) => {
