@@ -187,6 +187,19 @@ export async function POST(request: Request) {
         `;
         break;
       }
+      case "updateTransaction": {
+        await sql`
+          UPDATE finance_transactions
+          SET property_id = ${payload.propertyId},
+              tanggal = ${payload.tanggal},
+              tipe = ${payload.tipe},
+              kategori = ${payload.kategori},
+              deskripsi = ${payload.deskripsi},
+              jumlah = ${payload.jumlah}
+          WHERE id = ${payload.id}
+        `;
+        break;
+      }
       case "deleteTransaction": {
         await sql`DELETE FROM finance_transactions WHERE id = ${payload.id}`;
         break;

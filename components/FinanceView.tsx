@@ -2,8 +2,15 @@
 
 import React, { useState } from "react";
 import { useStore } from "@/lib/store";
-import { formatRibuan, formatRupiah, parseRibuan, TransactionType } from "@/lib/types";
-import { IconCalendar, IconChevronLeft, IconChevronRight, IconPlus, IconX } from "./Icons";
+import {
+  FinanceTransaction,
+  formatRibuan,
+  formatRupiah,
+  parseRibuan,
+  PaymentMethod,
+  TransactionType,
+} from "@/lib/types";
+import { IconCalendar, IconChevronLeft, IconChevronRight, IconPlus } from "./Icons";
 import { BrutalCalendar } from "./BrutalCalendar";
 
 const BULAN_SHORT = [
@@ -47,7 +54,15 @@ function parseTxDetails(deskripsi: string) {
 }
 
 export function FinanceView() {
-  const { properties, rooms, tenants, transactions, addTransaction } = useStore();
+  const {
+    properties,
+    rooms,
+    tenants,
+    transactions,
+    addTransaction,
+    updateTransaction,
+    deleteTransaction,
+  } = useStore();
 
   const [selectedMonth, setSelectedMonth] = useState<string>(
     new Date().toISOString().slice(0, 7)
@@ -59,11 +74,15 @@ export function FinanceView() {
   const [filterProp, setFilterProp] = useState<string>("all");
   const [filterTipe, setFilterTipe] = useState<"all" | "pemasukan" | "pengeluaran">("all");
   const [showAdd, setShowAdd] = useState(false);
+  const [editingTxId, setEditingTxId] = useState<string | null>(null);
 
   // Form
   const [txPropId, setTxPropId] = useState(properties[0]?.id ?? "");
   const [txTipe, setTxTipe] = useState<TransactionType>("pemasukan");
   const [txKategori, setTxKategori] = useState("Sewa Kamar");
+  const [txKamar, setTxKamar] = useState("");
+  const [txPenghuni, setTxPenghuni] = useState("");
+  const [txMetode, setTxMetode] = useState<PaymentMethod>("Cash");
   const [txDeskripsi, setTxDeskripsi] = useState("");
   const [txJumlah, setTxJumlah] = useState("");
   const [txTanggal, setTxTanggal] = useState(
@@ -99,37 +118,279 @@ export function FinanceView() {
     .filter((t) => t.tipe === "pemasukan" && t.deskripsi.includes("[QRIS]"))
     .reduce((sum, t) => sum + t.jumlah, 0);
 
+  const openAddTx = () => {
+    setEditingTxId(null);
+    setTxPropId(properties[0]?.id ?? "");
+    setTxTipe("pemasukan");
+    setTxKategori("Sewa Kamar");
+    setTxKamar("");
+    setTxPenghuni("");
+    setTxMetode("Cash");
+    setTxDeskripsi("");
+    setTxJumlah("");
+    setTxTanggal(new Date().toISOString().split("T")[0]);
+    setShowAdd(true);
+  };
+
+  const openEditTx = (tx: FinanceTransaction) => {
+    const details = parseTxDetails(tx.deskripsi);
+    setEditingTxId(tx.id);
+    setTxPropId(tx.propertyId);
+    setTxTipe(tx.tipe);
+    setTxKategori(tx.kategori);
+    setTxKamar(details.kamar !== "-" ? details.kamar : "");
+    setTxPenghuni(details.penghuni !== "-" ? details.penghuni : "");
+    setTxMetode(
+      (["Cash", "Transfer", "QRIS"].includes(details.metode)
+        ? details.metode
+        : "Cash") as PaymentMethod
+    );
+    setTxDeskripsi(details.keterangan);
+    setTxJumlah(String(tx.jumlah));
+    setTxTanggal(tx.tanggal);
+    setShowAdd(true);
+  };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!txPropId || !txJumlah || !txDeskripsi.trim()) return;
-    addTransaction({
+    if (!txPropId || !txJumlah) return;
+    const ket = txDeskripsi.trim() || "Sewa 1 bulan";
+    const builtDeskripsi =
+      txKamar.trim() || txPenghuni.trim()
+        ? `[${txMetode}] ${ket} kamar ${txKamar.trim() || "-"} (${
+            txPenghuni.trim() || "-"
+          })`
+        : `[${txMetode}] ${ket}`;
+
+    const payload = {
       propertyId: txPropId,
       tanggal: txTanggal,
       tipe: txTipe,
       kategori: txKategori,
-      deskripsi: txDeskripsi.trim(),
+      deskripsi: builtDeskripsi,
       jumlah: Number(txJumlah),
-    });
+    };
+    if (editingTxId) {
+      updateTransaction(editingTxId, payload);
+    } else {
+      addTransaction(payload);
+    }
+    setEditingTxId(null);
     setTxDeskripsi("");
     setTxJumlah("");
     setShowAdd(false);
   };
+
+  // FULL PAGE: Catat / Edit Transaksi
+  if (showAdd) {
+    const propRooms = rooms.filter((r) => r.propertyId === txPropId);
+    return (
+      <div className="space-y-6">
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={() => setShowAdd(false)}
+            className="px-3.5 py-2 bg-[#FFFFFF] text-xs font-black brutal-btn flex items-center gap-1.5"
+          >
+            <IconChevronLeft size={16} /> Kembali
+          </button>
+          <div>
+            <h1 className="text-2xl sm:text-3xl font-black tracking-tight">
+              {editingTxId ? "Edit Transaksi" : "Catat Transaksi Baru"}
+            </h1>
+            <p className="text-xs sm:text-sm text-[#555555]">
+              Lengkapi properti, kamar, penghuni, metode pembayaran, dan nominal.
+            </p>
+          </div>
+        </div>
+
+        <form
+          onSubmit={handleSubmit}
+          className="brutal-card p-6 sm:p-8 space-y-5 w-full"
+        >
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div>
+              <label className="block text-xs font-bold uppercase mb-1.5">
+                Properti *
+              </label>
+              <select
+                value={txPropId}
+                onChange={(e) => {
+                  setTxPropId(e.target.value);
+                  setTxKamar("");
+                }}
+                className="w-full px-4 py-2.5 text-sm brutal-input font-bold"
+              >
+                {properties.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.nama}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-bold uppercase mb-1.5">
+                Kamar (Opsional)
+              </label>
+              <select
+                value={txKamar}
+                onChange={(e) => {
+                  const selectedNomor = e.target.value;
+                  setTxKamar(selectedNomor);
+                  const matchedRoom = propRooms.find(
+                    (r) => r.nomorKamar === selectedNomor
+                  );
+                  if (matchedRoom) {
+                    const occ = tenants.find(
+                      (t) => t.roomId === matchedRoom.id
+                    );
+                    if (occ) setTxPenghuni(occ.nama);
+                  }
+                }}
+                className="w-full px-4 py-2.5 text-sm brutal-input font-mono font-bold"
+              >
+                <option value="">-- Pilih Kamar / Umum --</option>
+                {propRooms.map((r) => (
+                  <option key={r.id} value={r.nomorKamar}>
+                    {r.nomorKamar}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-bold uppercase mb-1.5">
+                Nama Penghuni (Opsional)
+              </label>
+              <input
+                type="text"
+                value={txPenghuni}
+                onChange={(e) => setTxPenghuni(e.target.value)}
+                placeholder="Nama penghuni"
+                className="w-full px-4 py-2.5 text-sm brutal-input"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div>
+              <label className="block text-xs font-bold uppercase mb-1.5">
+                Tipe
+              </label>
+              <select
+                value={txTipe}
+                onChange={(e) =>
+                  setTxTipe(e.target.value as TransactionType)
+                }
+                className="w-full px-4 py-2.5 text-sm brutal-input font-bold"
+              >
+                <option value="pemasukan">Pemasukan</option>
+                <option value="pengeluaran">Pengeluaran</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-bold uppercase mb-1.5">
+                Tanggal
+              </label>
+              <BrutalCalendar value={txTanggal} onChange={setTxTanggal} />
+            </div>
+            <div>
+              <label className="block text-xs font-bold uppercase mb-1.5">
+                Kategori
+              </label>
+              <input
+                type="text"
+                value={txKategori}
+                onChange={(e) => setTxKategori(e.target.value)}
+                placeholder="Sewa Kamar / Listrik / Perawatan"
+                className="w-full px-4 py-2.5 text-sm brutal-input"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-bold uppercase mb-1.5">
+                Metode Pembayaran
+              </label>
+              <div className="grid grid-cols-3 gap-2">
+                {(["Cash", "Transfer", "QRIS"] as const).map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    onClick={() => setTxMetode(m)}
+                    className={`py-2.5 text-xs font-black border-2 border-[#18191F] rounded-xl ${
+                      txMetode === m ? "bg-[#00C6AE]" : "bg-[#FFFFFF]"
+                    }`}
+                  >
+                    {m}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div>
+              <label className="block text-xs font-bold uppercase mb-1.5">
+                Jumlah (Rp) *
+              </label>
+              <input
+                required
+                type="text"
+                inputMode="numeric"
+                value={formatRibuan(txJumlah)}
+                onChange={(e) => setTxJumlah(parseRibuan(e.target.value))}
+                placeholder="500.000"
+                className="w-full px-4 py-2.5 text-sm brutal-input font-mono font-black"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold uppercase mb-1.5">
+              Keterangan
+            </label>
+            <input
+              type="text"
+              value={txDeskripsi}
+              onChange={(e) => setTxDeskripsi(e.target.value)}
+              placeholder="Contoh: Sewa 1 bulan / Tagihan PLN"
+              className="w-full px-4 py-2.5 text-sm brutal-input"
+            />
+          </div>
+
+          <div className="flex justify-end gap-3 pt-4 border-t-2 border-[#18191F]">
+            <button
+              type="button"
+              onClick={() => setShowAdd(false)}
+              className="px-5 py-2.5 bg-[#FFFFFF] text-xs font-bold brutal-btn"
+            >
+              Batal
+            </button>
+            <button
+              type="submit"
+              className="px-6 py-2.5 bg-[#FFBD12] text-xs font-black brutal-btn"
+            >
+              {editingTxId ? "Simpan Perubahan" : "Simpan Transaksi"}
+            </button>
+          </div>
+        </form>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-3xl font-black tracking-tight">
-            Laporan Keuangan
+            Transaksi
           </h1>
           <p className="text-sm text-[#444444]">
-            Pilih bulan untuk melihat ringkasan pemasukan, pengeluaran, dan saldo bersih.
+            Pilih bulan atau tahun untuk melihat ringkasan pemasukan, pengeluaran, dan saldo bersih.
           </p>
         </div>
 
         <button
           type="button"
-          onClick={() => setShowAdd(true)}
+          onClick={openAddTx}
           className="px-4 py-2.5 bg-[#F4C430] text-[#111111] text-sm font-black brutal-btn flex items-center gap-2 self-start sm:self-auto"
         >
           <IconPlus size={16} /> Catat Transaksi
@@ -192,7 +453,202 @@ export function FinanceView() {
                   const mm = String(idx + 1).padStart(2, "0");
                   const val = `${pickerYear}-${mm}`;
                   const active = selectedMonth === val;
-                  return (
+                  // FULL PAGE: Catat / Edit Transaksi
+  if (showAdd) {
+    const propRooms = rooms.filter((r) => r.propertyId === txPropId);
+    return (
+      <div className="space-y-6">
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={() => setShowAdd(false)}
+            className="px-3.5 py-2 bg-[#FFFFFF] text-xs font-black brutal-btn flex items-center gap-1.5"
+          >
+            <IconChevronLeft size={16} /> Kembali
+          </button>
+          <div>
+            <h1 className="text-2xl sm:text-3xl font-black tracking-tight">
+              {editingTxId ? "Edit Transaksi" : "Catat Transaksi Baru"}
+            </h1>
+            <p className="text-xs sm:text-sm text-[#555555]">
+              Lengkapi properti, kamar, penghuni, metode pembayaran, dan nominal.
+            </p>
+          </div>
+        </div>
+
+        <form
+          onSubmit={handleSubmit}
+          className="brutal-card p-6 sm:p-8 space-y-5 w-full"
+        >
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div>
+              <label className="block text-xs font-bold uppercase mb-1.5">
+                Properti *
+              </label>
+              <select
+                value={txPropId}
+                onChange={(e) => {
+                  setTxPropId(e.target.value);
+                  setTxKamar("");
+                }}
+                className="w-full px-4 py-2.5 text-sm brutal-input font-bold"
+              >
+                {properties.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.nama}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-bold uppercase mb-1.5">
+                Kamar (Opsional)
+              </label>
+              <select
+                value={txKamar}
+                onChange={(e) => {
+                  const selectedNomor = e.target.value;
+                  setTxKamar(selectedNomor);
+                  const matchedRoom = propRooms.find(
+                    (r) => r.nomorKamar === selectedNomor
+                  );
+                  if (matchedRoom) {
+                    const occ = tenants.find(
+                      (t) => t.roomId === matchedRoom.id
+                    );
+                    if (occ) setTxPenghuni(occ.nama);
+                  }
+                }}
+                className="w-full px-4 py-2.5 text-sm brutal-input font-mono font-bold"
+              >
+                <option value="">-- Pilih Kamar / Umum --</option>
+                {propRooms.map((r) => (
+                  <option key={r.id} value={r.nomorKamar}>
+                    {r.nomorKamar}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-bold uppercase mb-1.5">
+                Nama Penghuni (Opsional)
+              </label>
+              <input
+                type="text"
+                value={txPenghuni}
+                onChange={(e) => setTxPenghuni(e.target.value)}
+                placeholder="Nama penghuni"
+                className="w-full px-4 py-2.5 text-sm brutal-input"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div>
+              <label className="block text-xs font-bold uppercase mb-1.5">
+                Tipe
+              </label>
+              <select
+                value={txTipe}
+                onChange={(e) =>
+                  setTxTipe(e.target.value as TransactionType)
+                }
+                className="w-full px-4 py-2.5 text-sm brutal-input font-bold"
+              >
+                <option value="pemasukan">Pemasukan</option>
+                <option value="pengeluaran">Pengeluaran</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-bold uppercase mb-1.5">
+                Tanggal
+              </label>
+              <BrutalCalendar value={txTanggal} onChange={setTxTanggal} />
+            </div>
+            <div>
+              <label className="block text-xs font-bold uppercase mb-1.5">
+                Kategori
+              </label>
+              <input
+                type="text"
+                value={txKategori}
+                onChange={(e) => setTxKategori(e.target.value)}
+                placeholder="Sewa Kamar / Listrik / Perawatan"
+                className="w-full px-4 py-2.5 text-sm brutal-input"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-bold uppercase mb-1.5">
+                Metode Pembayaran
+              </label>
+              <div className="grid grid-cols-3 gap-2">
+                {(["Cash", "Transfer", "QRIS"] as const).map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    onClick={() => setTxMetode(m)}
+                    className={`py-2.5 text-xs font-black border-2 border-[#18191F] rounded-xl ${
+                      txMetode === m ? "bg-[#00C6AE]" : "bg-[#FFFFFF]"
+                    }`}
+                  >
+                    {m}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div>
+              <label className="block text-xs font-bold uppercase mb-1.5">
+                Jumlah (Rp) *
+              </label>
+              <input
+                required
+                type="text"
+                inputMode="numeric"
+                value={formatRibuan(txJumlah)}
+                onChange={(e) => setTxJumlah(parseRibuan(e.target.value))}
+                placeholder="500.000"
+                className="w-full px-4 py-2.5 text-sm brutal-input font-mono font-black"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold uppercase mb-1.5">
+              Keterangan
+            </label>
+            <input
+              type="text"
+              value={txDeskripsi}
+              onChange={(e) => setTxDeskripsi(e.target.value)}
+              placeholder="Contoh: Sewa 1 bulan / Tagihan PLN"
+              className="w-full px-4 py-2.5 text-sm brutal-input"
+            />
+          </div>
+
+          <div className="flex justify-end gap-3 pt-4 border-t-2 border-[#18191F]">
+            <button
+              type="button"
+              onClick={() => setShowAdd(false)}
+              className="px-5 py-2.5 bg-[#FFFFFF] text-xs font-bold brutal-btn"
+            >
+              Batal
+            </button>
+            <button
+              type="submit"
+              className="px-6 py-2.5 bg-[#FFBD12] text-xs font-black brutal-btn"
+            >
+              {editingTxId ? "Simpan Perubahan" : "Simpan Transaksi"}
+            </button>
+          </div>
+        </form>
+      </div>
+    );
+  }
+
+  return (
                     <button
                       key={val}
                       type="button"
@@ -312,12 +768,13 @@ export function FinanceView() {
                 <th className="p-3.5 font-bold">Metode</th>
                 <th className="p-3.5 font-bold">Kategori</th>
                 <th className="p-3.5 font-bold text-right">Jumlah</th>
+                <th className="p-3.5 font-bold text-right">Aksi</th>
               </tr>
             </thead>
             <tbody className="divide-y-2 divide-[#111111] text-sm">
               {filteredTx.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="p-8 text-center font-bold">
+                  <td colSpan={8} className="p-8 text-center font-bold">
                     Belum ada transaksi pada bulan {selectedMonth}.
                   </td>
                 </tr>
@@ -338,7 +795,202 @@ export function FinanceView() {
                     ? rooms.find((r) => r.id === matchedTenant.roomId)
                     : undefined;
                   const displayKamar = latestRoom?.nomorKamar ?? details.kamar;
-                  return (
+                  // FULL PAGE: Catat / Edit Transaksi
+  if (showAdd) {
+    const propRooms = rooms.filter((r) => r.propertyId === txPropId);
+    return (
+      <div className="space-y-6">
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={() => setShowAdd(false)}
+            className="px-3.5 py-2 bg-[#FFFFFF] text-xs font-black brutal-btn flex items-center gap-1.5"
+          >
+            <IconChevronLeft size={16} /> Kembali
+          </button>
+          <div>
+            <h1 className="text-2xl sm:text-3xl font-black tracking-tight">
+              {editingTxId ? "Edit Transaksi" : "Catat Transaksi Baru"}
+            </h1>
+            <p className="text-xs sm:text-sm text-[#555555]">
+              Lengkapi properti, kamar, penghuni, metode pembayaran, dan nominal.
+            </p>
+          </div>
+        </div>
+
+        <form
+          onSubmit={handleSubmit}
+          className="brutal-card p-6 sm:p-8 space-y-5 w-full"
+        >
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div>
+              <label className="block text-xs font-bold uppercase mb-1.5">
+                Properti *
+              </label>
+              <select
+                value={txPropId}
+                onChange={(e) => {
+                  setTxPropId(e.target.value);
+                  setTxKamar("");
+                }}
+                className="w-full px-4 py-2.5 text-sm brutal-input font-bold"
+              >
+                {properties.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.nama}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-bold uppercase mb-1.5">
+                Kamar (Opsional)
+              </label>
+              <select
+                value={txKamar}
+                onChange={(e) => {
+                  const selectedNomor = e.target.value;
+                  setTxKamar(selectedNomor);
+                  const matchedRoom = propRooms.find(
+                    (r) => r.nomorKamar === selectedNomor
+                  );
+                  if (matchedRoom) {
+                    const occ = tenants.find(
+                      (t) => t.roomId === matchedRoom.id
+                    );
+                    if (occ) setTxPenghuni(occ.nama);
+                  }
+                }}
+                className="w-full px-4 py-2.5 text-sm brutal-input font-mono font-bold"
+              >
+                <option value="">-- Pilih Kamar / Umum --</option>
+                {propRooms.map((r) => (
+                  <option key={r.id} value={r.nomorKamar}>
+                    {r.nomorKamar}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-bold uppercase mb-1.5">
+                Nama Penghuni (Opsional)
+              </label>
+              <input
+                type="text"
+                value={txPenghuni}
+                onChange={(e) => setTxPenghuni(e.target.value)}
+                placeholder="Nama penghuni"
+                className="w-full px-4 py-2.5 text-sm brutal-input"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div>
+              <label className="block text-xs font-bold uppercase mb-1.5">
+                Tipe
+              </label>
+              <select
+                value={txTipe}
+                onChange={(e) =>
+                  setTxTipe(e.target.value as TransactionType)
+                }
+                className="w-full px-4 py-2.5 text-sm brutal-input font-bold"
+              >
+                <option value="pemasukan">Pemasukan</option>
+                <option value="pengeluaran">Pengeluaran</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-bold uppercase mb-1.5">
+                Tanggal
+              </label>
+              <BrutalCalendar value={txTanggal} onChange={setTxTanggal} />
+            </div>
+            <div>
+              <label className="block text-xs font-bold uppercase mb-1.5">
+                Kategori
+              </label>
+              <input
+                type="text"
+                value={txKategori}
+                onChange={(e) => setTxKategori(e.target.value)}
+                placeholder="Sewa Kamar / Listrik / Perawatan"
+                className="w-full px-4 py-2.5 text-sm brutal-input"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-bold uppercase mb-1.5">
+                Metode Pembayaran
+              </label>
+              <div className="grid grid-cols-3 gap-2">
+                {(["Cash", "Transfer", "QRIS"] as const).map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    onClick={() => setTxMetode(m)}
+                    className={`py-2.5 text-xs font-black border-2 border-[#18191F] rounded-xl ${
+                      txMetode === m ? "bg-[#00C6AE]" : "bg-[#FFFFFF]"
+                    }`}
+                  >
+                    {m}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div>
+              <label className="block text-xs font-bold uppercase mb-1.5">
+                Jumlah (Rp) *
+              </label>
+              <input
+                required
+                type="text"
+                inputMode="numeric"
+                value={formatRibuan(txJumlah)}
+                onChange={(e) => setTxJumlah(parseRibuan(e.target.value))}
+                placeholder="500.000"
+                className="w-full px-4 py-2.5 text-sm brutal-input font-mono font-black"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold uppercase mb-1.5">
+              Keterangan
+            </label>
+            <input
+              type="text"
+              value={txDeskripsi}
+              onChange={(e) => setTxDeskripsi(e.target.value)}
+              placeholder="Contoh: Sewa 1 bulan / Tagihan PLN"
+              className="w-full px-4 py-2.5 text-sm brutal-input"
+            />
+          </div>
+
+          <div className="flex justify-end gap-3 pt-4 border-t-2 border-[#18191F]">
+            <button
+              type="button"
+              onClick={() => setShowAdd(false)}
+              className="px-5 py-2.5 bg-[#FFFFFF] text-xs font-bold brutal-btn"
+            >
+              Batal
+            </button>
+            <button
+              type="submit"
+              className="px-6 py-2.5 bg-[#FFBD12] text-xs font-black brutal-btn"
+            >
+              {editingTxId ? "Simpan Perubahan" : "Simpan Transaksi"}
+            </button>
+          </div>
+        </form>
+      </div>
+    );
+  }
+
+  return (
                     <tr key={tx.id} className="hover:bg-[#FFFDF7]">
                       <td className="p-3.5 font-mono text-xs font-bold whitespace-nowrap">
                         {tx.tanggal}
@@ -375,6 +1027,24 @@ export function FinanceView() {
                         {tx.tipe === "pemasukan" ? "+" : "-"}{" "}
                         {formatRupiah(tx.jumlah)}
                       </td>
+                      <td className="p-3.5 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => openEditTx(tx)}
+                            className="px-2.5 py-1 bg-[#FFF4CC] text-[11px] font-black brutal-btn"
+                          >
+                            Edit
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => deleteTransaction(tx.id)}
+                            className="px-2.5 py-1 bg-[#F95A2C] text-[#FFFFFF] text-[11px] font-black brutal-btn"
+                          >
+                            Hapus
+                          </button>
+                        </div>
+                      </td>
                     </tr>
                   );
                 })
@@ -384,118 +1054,7 @@ export function FinanceView() {
         </div>
       </div>
 
-      {/* Modal: Catat Transaksi */}
-      {showAdd && (
-        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
-          <div className="bg-[#FFFDF7] border-2 border-[#111111] shadow-[6px_6px_0px_#111111] w-full max-w-md p-6">
-            <div className="flex items-center justify-between pb-3 border-b-2 border-[#111111] mb-4">
-              <h3 className="text-lg font-black">Catat Transaksi Keuangan</h3>
-              <button
-                type="button"
-                onClick={() => setShowAdd(false)}
-                className="p-1 bg-[#FFFFFF] border-2 border-[#111111]"
-              >
-                <IconX size={16} />
-              </button>
-            </div>
-            <form onSubmit={handleSubmit} className="space-y-3.5">
-              <div>
-                <label className="block text-xs font-bold uppercase mb-1">
-                  Properti
-                </label>
-                <select
-                  value={txPropId}
-                  onChange={(e) => setTxPropId(e.target.value)}
-                  className="w-full px-3 py-2 text-sm brutal-input font-bold"
-                >
-                  {properties.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.nama}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-bold uppercase mb-1">
-                    Tipe
-                  </label>
-                  <select
-                    value={txTipe}
-                    onChange={(e) =>
-                      setTxTipe(e.target.value as TransactionType)
-                    }
-                    className="w-full px-3 py-2 text-sm brutal-input font-bold"
-                  >
-                    <option value="pemasukan">Pemasukan</option>
-                    <option value="pengeluaran">Pengeluaran</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-xs font-bold uppercase mb-1">
-                    Tanggal
-                  </label>
-                  <BrutalCalendar value={txTanggal} onChange={setTxTanggal} />
-                </div>
-              </div>
-              <div>
-                <label className="block text-xs font-bold uppercase mb-1">
-                  Kategori
-                </label>
-                <input
-                  type="text"
-                  value={txKategori}
-                  onChange={(e) => setTxKategori(e.target.value)}
-                  placeholder="Sewa Kamar / Listrik / Perawatan"
-                  className="w-full px-3 py-2 text-sm brutal-input"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-bold uppercase mb-1">
-                  Deskripsi *
-                </label>
-                <input
-                  required
-                  type="text"
-                  value={txDeskripsi}
-                  onChange={(e) => setTxDeskripsi(e.target.value)}
-                  placeholder="Keterangan transaksi"
-                  className="w-full px-3 py-2 text-sm brutal-input"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-bold uppercase mb-1">
-                  Jumlah (Rp) *
-                </label>
-                <input
-                  required
-                  type="text"
-                  inputMode="numeric"
-                  value={formatRibuan(txJumlah)}
-                  onChange={(e) => setTxJumlah(parseRibuan(e.target.value))}
-                  placeholder="500.000"
-                  className="w-full px-3 py-2 text-sm brutal-input font-mono"
-                />
-              </div>
-              <div className="flex justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setShowAdd(false)}
-                  className="px-4 py-2 bg-[#FFFFFF] text-xs font-bold brutal-btn"
-                >
-                  Batal
-                </button>
-                <button
-                  type="submit"
-                  className="px-4 py-2 bg-[#F4C430] text-xs font-black brutal-btn"
-                >
-                  Simpan Transaksi
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+      {/* Modal dihapus karena sudah menggunakan halaman penuh */}
     </div>
   );
 }

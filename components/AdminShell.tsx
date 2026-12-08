@@ -45,7 +45,7 @@ const NAV_ITEMS: { id: NavTab; label: string; icon: React.ComponentType<{ size?:
   { id: "penghuni", label: "Penghuni", icon: IconUsers },
   { id: "penagihan", label: "Penagihan", icon: IconCalendar },
   { id: "laporan", label: "Laporan Masuk", icon: IconAlert },
-  { id: "keuangan", label: "Keuangan", icon: IconWallet },
+  { id: "keuangan", label: "Transaksi", icon: IconWallet },
   { id: "pengaturan", label: "Pengaturan", icon: IconSettings },
 ];
 
@@ -257,7 +257,7 @@ export function AdminShell({
               { id: "properti", label: "Properti", icon: IconBuilding },
               { id: "kamar", label: "Kamar", icon: IconBed },
               { id: "penagihan", label: "Tagihan", icon: IconCalendar },
-              { id: "keuangan", label: "Keuangan", icon: IconWallet },
+              { id: "keuangan", label: "Transaksi", icon: IconWallet },
             ] as const
           ).map((item) => {
             const Icon = item.icon;

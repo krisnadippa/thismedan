@@ -60,6 +60,7 @@ interface StoreContextValue extends AppState {
   updateReportStatus: (reportId: string, status: ReportStatus) => void;
   deleteReport: (reportId: string) => void;
   addTransaction: (tx: Omit<FinanceTransaction, "id">) => void;
+  updateTransaction: (id: string, tx: Omit<FinanceTransaction, "id">) => void;
   deleteTransaction: (txId: string) => void;
 }
 
@@ -406,12 +407,29 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     syncMutation("addTransaction", newTx, "Transaksi berhasil dicatat");
   };
 
+  const updateTransaction = (
+    id: string,
+    tx: Omit<FinanceTransaction, "id">
+  ) => {
+    setState((prev) => ({
+      ...prev,
+      transactions: prev.transactions.map((t) =>
+        t.id === id ? { ...t, ...tx } : t
+      ),
+    }));
+    syncMutation(
+      "updateTransaction",
+      { id, ...tx },
+      "Transaksi berhasil diperbarui"
+    );
+  };
+
   const deleteTransaction = (txId: string) => {
     setState((prev) => ({
       ...prev,
       transactions: prev.transactions.filter((t) => t.id !== txId),
     }));
-    syncMutation("deleteTransaction", { id: txId });
+    syncMutation("deleteTransaction", { id: txId }, "Transaksi berhasil dihapus");
   };
 
   const updateBillingSettings = (settings: BillingSettings) => {
@@ -442,6 +460,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         updateReportStatus,
         deleteReport,
         addTransaction,
+        updateTransaction,
         deleteTransaction,
         updateBillingSettings,
       }}
