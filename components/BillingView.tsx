@@ -13,9 +13,39 @@ import { RenewPaymentModal } from "./RenewPaymentModal";
 
 interface BillingViewProps {
   searchQuery: string;
+  initialFilterStatus?: "all" | "due" | "safe";
 }
 
-export function BillingView({ searchQuery }: BillingViewProps) {
+function buildReminderWaUrl(
+  phone: string,
+  tenantName: string,
+  propName: string,
+  roomNomor: string,
+  tarif: number,
+  dueDate: string,
+  reminderIdx: number
+): string {
+  const digits = (phone || "").replace(/\D/g, "");
+  const normalized = digits.startsWith("0")
+    ? `62${digits.slice(1)}`
+    : digits.startsWith("62")
+    ? digits
+    : `62${digits}`;
+  const msg =
+    `Halo *${tenantName}*,\n\n` +
+    `Ini adalah *Pengingat ke-${reminderIdx + 1}* pembayaran sewa kamar kost Anda:\n\n` +
+    `*Properti:* ${propName}\n` +
+    `*Kamar:* ${roomNomor}\n` +
+    `*Jatuh Tempo:* ${dueDate}\n` +
+    `*Total Tagihan:* ${formatRupiah(tarif)}\n\n` +
+    `Mohon segera melakukan pembayaran dan kirimkan bukti transfer ke admin. Terima kasih.`;
+  return `https://wa.me/${normalized}?text=${encodeURIComponent(msg)}`;
+}
+
+export function BillingView({
+  searchQuery,
+  initialFilterStatus = "all",
+}: BillingViewProps) {
   const { properties, rooms, tenants, markTenantPaid, billingSettings } =
     useStore();
 
@@ -23,7 +53,9 @@ export function BillingView({ searchQuery }: BillingViewProps) {
   const todayDate = new Date().getDate();
 
   const [filterProp, setFilterProp] = useState<string>("all");
-  const [filterStatus, setFilterStatus] = useState<"all" | "due" | "safe">("all");
+  const [filterStatus, setFilterStatus] = useState<"all" | "due" | "safe">(
+    initialFilterStatus
+  );
   const [renewTenant, setRenewTenant] = useState<Tenant | null>(null);
 
   // Kelompokkan penagihan per kamar (bukan per penghuni)
@@ -219,17 +251,32 @@ export function BillingView({ searchQuery }: BillingViewProps) {
                 {daysLeft <= 0 && (
                   <div className="flex flex-wrap gap-1.5">
                     {reminderDays.map((day, idx) => {
-                      const sent = todayDate >= day;
-                      return (
+                      const canClick = todayDate <= day;
+                      const waUrl = buildReminderWaUrl(
+                        primary.noHp,
+                        primary.nama,
+                        prop?.nama ?? "Kost",
+                        room.nomorKamar,
+                        tarif,
+                        formatTanggalIndo(primary.jatuhTempoBerikutnya),
+                        idx
+                      );
+                      return canClick ? (
+                        <a
+                          key={`${room.id}-mob-${idx}`}
+                          href={waUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-[10px] font-mono font-black px-2.5 py-1 border border-[#18191F] rounded bg-[#00C6AE] text-[#18191F] hover:bg-[#FFBD12] transition-colors whitespace-nowrap"
+                        >
+                          Kirim WA Tgl {day}
+                        </a>
+                      ) : (
                         <span
                           key={`${room.id}-mob-${idx}`}
-                          className={`text-[10px] font-mono font-bold px-2 py-0.5 border border-[#18191F] rounded whitespace-nowrap ${
-                            sent
-                              ? "bg-[#00C6AE] text-[#18191F]"
-                              : "bg-[#FFFFFF] text-[#777777]"
-                          }`}
+                          className="text-[10px] font-mono font-bold px-2.5 py-1 border border-[#18191F] rounded bg-[#E5E5E5] text-[#888888] cursor-not-allowed whitespace-nowrap"
                         >
-                          {sent ? `Terkirim Tgl ${day}` : `Jadwal Tgl ${day}`}
+                          Lewat Tgl {day}
                         </span>
                       );
                     })}
@@ -327,19 +374,34 @@ export function BillingView({ searchQuery }: BillingViewProps) {
                           {daysLeft <= 0 && (
                             <div className="flex flex-wrap gap-1.5">
                               {reminderDays.map((day, idx) => {
-                                const sent = todayDate >= day;
-                                return (
+                                const canClick = todayDate <= day;
+                                const waUrl = buildReminderWaUrl(
+                                  primary.noHp,
+                                  primary.nama,
+                                  prop?.nama ?? "Kost",
+                                  room.nomorKamar,
+                                  tarif,
+                                  formatTanggalIndo(
+                                    primary.jatuhTempoBerikutnya
+                                  ),
+                                  idx
+                                );
+                                return canClick ? (
+                                  <a
+                                    key={`${room.id}-rem-${idx}`}
+                                    href={waUrl}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="text-[10px] font-mono font-black px-2 py-0.5 border border-[#18191F] rounded bg-[#00C6AE] text-[#18191F] hover:bg-[#FFBD12] transition-colors whitespace-nowrap"
+                                  >
+                                    Kirim WA Tgl {day}
+                                  </a>
+                                ) : (
                                   <span
                                     key={`${room.id}-rem-${idx}`}
-                                    className={`text-[10px] font-mono font-bold px-2 py-0.5 border border-[#18191F] rounded whitespace-nowrap ${
-                                      sent
-                                        ? "bg-[#00C6AE] text-[#18191F]"
-                                        : "bg-[#FFFFFF] text-[#777777]"
-                                    }`}
+                                    className="text-[10px] font-mono font-bold px-2 py-0.5 border border-[#18191F] rounded bg-[#E5E5E5] text-[#888888] cursor-not-allowed whitespace-nowrap"
                                   >
-                                    {sent
-                                      ? `Terkirim Tgl ${day}`
-                                      : `Jadwal Tgl ${day}`}
+                                    Lewat Tgl {day}
                                   </span>
                                 );
                               })}

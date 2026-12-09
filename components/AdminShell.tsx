@@ -33,6 +33,7 @@ export type NavTab =
 interface AdminShellProps {
   activeTab: NavTab;
   onSelectTab: (tab: NavTab) => void;
+  onOpenDueBilling?: () => void;
   searchQuery: string;
   onSearchChange: (q: string) => void;
   children: React.ReactNode;
@@ -52,12 +53,14 @@ const NAV_ITEMS: { id: NavTab; label: string; icon: React.ComponentType<{ size?:
 export function AdminShell({
   activeTab,
   onSelectTab,
+  onOpenDueBilling,
   searchQuery,
   onSearchChange,
   children,
 }: AdminShellProps) {
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
   const { tenants, reports } = useStore();
 
   const dueSoonCount = tenants.filter(
@@ -208,19 +211,80 @@ export function AdminShell({
               />
             </div>
 
-            <button
-              type="button"
-              onClick={() => onSelectTab(dueSoonCount > 0 ? "penghuni" : "laporan")}
-              className="relative p-2 bg-[#FFFFFF] border-2 border-[#111111] shadow-[2px_2px_0px_#111111] hover:bg-[#F4C430]"
-              title="Pengingat & Laporan Baru"
-            >
-              <IconBell size={18} />
-              {totalNotif > 0 && (
-                <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 bg-[#111111] text-[#F4C430] text-[10px] font-mono font-bold flex items-center justify-center">
-                  {totalNotif}
-                </span>
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setNotifOpen((o) => !o)}
+                className="relative p-2 bg-[#FFFFFF] border-2 border-[#18191F] rounded-xl shadow-[0px_2px_0px_#18191F] hover:bg-[#FFBD12]"
+                title="Notifikasi"
+              >
+                <IconBell size={18} />
+                {totalNotif > 0 && (
+                  <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 bg-[#18191F] text-[#FFBD12] text-[10px] font-mono font-bold rounded-full flex items-center justify-center">
+                    {totalNotif}
+                  </span>
+                )}
+              </button>
+
+              {notifOpen && (
+                <div className="absolute right-0 top-full mt-2 z-50 w-72 bg-[#FFFFFF] border-2 border-[#18191F] rounded-2xl shadow-[0px_5px_0px_#18191F] p-3 space-y-2">
+                  <div className="text-[11px] font-mono font-black uppercase px-2 py-1 border-b-2 border-[#18191F]">
+                    Notifikasi Admin
+                  </div>
+                  {dueSoonCount > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setNotifOpen(false);
+                        if (onOpenDueBilling) {
+                          onOpenDueBilling();
+                        } else {
+                          onSelectTab("penagihan");
+                        }
+                      }}
+                      className="w-full text-left p-2.5 bg-[#FFF4CC] hover:bg-[#FFBD12] border-2 border-[#18191F] rounded-xl flex items-center justify-between gap-2 transition-colors"
+                    >
+                      <div>
+                        <div className="text-xs font-black">Wajib Tagih</div>
+                        <div className="text-[11px] text-[#444444]">
+                          Lihat daftar perlu ditagih
+                        </div>
+                      </div>
+                      <span className="px-2 py-0.5 bg-[#F95A2C] text-[#FFFFFF] text-xs font-mono font-black rounded-full border border-[#18191F]">
+                        {dueSoonCount}
+                      </span>
+                    </button>
+                  )}
+                  {newReportsCount > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setNotifOpen(false);
+                        onSelectTab("laporan");
+                      }}
+                      className="w-full text-left p-2.5 bg-[#FFF4F1] hover:bg-[#00C6AE] border-2 border-[#18191F] rounded-xl flex items-center justify-between gap-2 transition-colors"
+                    >
+                      <div>
+                        <div className="text-xs font-black">
+                          Laporan Keluhan
+                        </div>
+                        <div className="text-[11px] text-[#444444]">
+                          Keluhan baru dari penghuni
+                        </div>
+                      </div>
+                      <span className="px-2 py-0.5 bg-[#18191F] text-[#FFFFFF] text-xs font-mono font-black rounded-full">
+                        {newReportsCount}
+                      </span>
+                    </button>
+                  )}
+                  {totalNotif === 0 && (
+                    <div className="p-3 text-center text-xs font-bold text-[#555555]">
+                      Semua aman, tidak ada notifikasi baru.
+                    </div>
+                  )}
+                </div>
               )}
-            </button>
+            </div>
 
             <a
               href="/"

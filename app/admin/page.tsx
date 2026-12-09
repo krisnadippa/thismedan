@@ -16,17 +16,29 @@ function AdminApp() {
   const [activeTab, setActiveTab] = useState<NavTab>("dashboard");
   const [searchQuery, setSearchQuery] = useState("");
   const [roomPropFilter, setRoomPropFilter] = useState<string>("all");
+  const [billingFilter, setBillingFilter] = useState<"all" | "due" | "safe">(
+    "all"
+  );
 
   const handleOpenRoomsForProperty = (propertyId: string) => {
     setRoomPropFilter(propertyId);
     setActiveTab("kamar");
   };
 
+  const handleOpenDueBilling = () => {
+    setBillingFilter("due");
+    setActiveTab("penagihan");
+  };
+
   return (
     <StoreProvider>
       <AdminShell
         activeTab={activeTab}
-        onSelectTab={setActiveTab}
+        onSelectTab={(tab) => {
+          if (tab === "penagihan") setBillingFilter("all");
+          setActiveTab(tab);
+        }}
+        onOpenDueBilling={handleOpenDueBilling}
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
       >
@@ -49,7 +61,10 @@ function AdminApp() {
           <TenantsView searchQuery={searchQuery} />
         )}
         {activeTab === "penagihan" && (
-          <BillingView searchQuery={searchQuery} />
+          <BillingView
+            searchQuery={searchQuery}
+            initialFilterStatus={billingFilter}
+          />
         )}
         {activeTab === "laporan" && (
           <ReportsView searchQuery={searchQuery} />
