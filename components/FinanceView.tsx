@@ -85,6 +85,7 @@ export function FinanceView() {
   const [txKategori, setTxKategori] = useState("Sewa Kamar");
   const [txKamar, setTxKamar] = useState("");
   const [txPenghuni, setTxPenghuni] = useState("");
+  const [txDurasi, setTxDurasi] = useState<number>(1);
   const [txMetode, setTxMetode] = useState<PaymentMethod>("Cash");
   const [txDeskripsi, setTxDeskripsi] = useState("");
   const [txJumlah, setTxJumlah] = useState("");
@@ -92,12 +93,18 @@ export function FinanceView() {
     new Date().toISOString().split("T")[0]
   );
 
-  const filteredTx = transactions.filter((t) => {
-    const matchMonth = !selectedMonth || t.tanggal.startsWith(selectedMonth);
-    const matchProp = filterProp === "all" || t.propertyId === filterProp;
-    const matchTipe = filterTipe === "all" || t.tipe === filterTipe;
-    return matchMonth && matchProp && matchTipe;
-  });
+  const filteredTx = transactions
+    .filter((t) => {
+      const matchMonth = !selectedMonth || t.tanggal.startsWith(selectedMonth);
+      const matchProp = filterProp === "all" || t.propertyId === filterProp;
+      const matchTipe = filterTipe === "all" || t.tipe === filterTipe;
+      return matchMonth && matchProp && matchTipe;
+    })
+    .sort((a, b) => {
+      const dateCmp = b.tanggal.localeCompare(a.tanggal);
+      if (dateCmp !== 0) return dateCmp;
+      return b.id.localeCompare(a.id);
+    });
 
   const totalPemasukan = filteredTx
     .filter((t) => t.tipe === "pemasukan")
@@ -128,6 +135,7 @@ export function FinanceView() {
     setTxKategori("Sewa Kamar");
     setTxKamar("");
     setTxPenghuni("");
+    setTxDurasi(1);
     setTxMetode("Cash");
     setTxDeskripsi("");
     setTxJumlah("");
@@ -248,6 +256,10 @@ export function FinanceView() {
                       (t) => t.roomId === matchedRoom.id
                     );
                     if (occ) setTxPenghuni(occ.nama);
+                    setTxJumlah(String(matchedRoom.hargaBulanan * txDurasi));
+                    if (!txDeskripsi.trim()) {
+                      setTxDeskripsi(`Perpanjangan ${txDurasi} bulan`);
+                    }
                   }
                 }}
                 className="w-full px-4 py-2.5 text-sm brutal-input font-mono font-bold"
@@ -310,7 +322,30 @@ export function FinanceView() {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div>
+              <label className="block text-xs font-bold uppercase mb-1.5">
+                Durasi Perpanjangan (Bulan)
+              </label>
+              <input
+                type="number"
+                min={1}
+                max={60}
+                value={txDurasi}
+                onChange={(e) => {
+                  const d = Math.max(1, Number(e.target.value) || 1);
+                  setTxDurasi(d);
+                  const matchedRoom = propRooms.find(
+                    (r) => r.nomorKamar === txKamar
+                  );
+                  if (matchedRoom) {
+                    setTxJumlah(String(matchedRoom.hargaBulanan * d));
+                    setTxDeskripsi(`Perpanjangan ${d} bulan`);
+                  }
+                }}
+                className="w-full px-4 py-2.5 text-sm brutal-input font-mono font-black"
+              />
+            </div>
             <div>
               <label className="block text-xs font-bold uppercase mb-1.5">
                 Metode Pembayaran
@@ -520,6 +555,10 @@ export function FinanceView() {
                       (t) => t.roomId === matchedRoom.id
                     );
                     if (occ) setTxPenghuni(occ.nama);
+                    setTxJumlah(String(matchedRoom.hargaBulanan * txDurasi));
+                    if (!txDeskripsi.trim()) {
+                      setTxDeskripsi(`Perpanjangan ${txDurasi} bulan`);
+                    }
                   }
                 }}
                 className="w-full px-4 py-2.5 text-sm brutal-input font-mono font-bold"
@@ -582,7 +621,30 @@ export function FinanceView() {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div>
+              <label className="block text-xs font-bold uppercase mb-1.5">
+                Durasi Perpanjangan (Bulan)
+              </label>
+              <input
+                type="number"
+                min={1}
+                max={60}
+                value={txDurasi}
+                onChange={(e) => {
+                  const d = Math.max(1, Number(e.target.value) || 1);
+                  setTxDurasi(d);
+                  const matchedRoom = propRooms.find(
+                    (r) => r.nomorKamar === txKamar
+                  );
+                  if (matchedRoom) {
+                    setTxJumlah(String(matchedRoom.hargaBulanan * d));
+                    setTxDeskripsi(`Perpanjangan ${d} bulan`);
+                  }
+                }}
+                className="w-full px-4 py-2.5 text-sm brutal-input font-mono font-black"
+              />
+            </div>
             <div>
               <label className="block text-xs font-bold uppercase mb-1.5">
                 Metode Pembayaran
@@ -862,6 +924,10 @@ export function FinanceView() {
                       (t) => t.roomId === matchedRoom.id
                     );
                     if (occ) setTxPenghuni(occ.nama);
+                    setTxJumlah(String(matchedRoom.hargaBulanan * txDurasi));
+                    if (!txDeskripsi.trim()) {
+                      setTxDeskripsi(`Perpanjangan ${txDurasi} bulan`);
+                    }
                   }
                 }}
                 className="w-full px-4 py-2.5 text-sm brutal-input font-mono font-bold"
@@ -924,7 +990,30 @@ export function FinanceView() {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div>
+              <label className="block text-xs font-bold uppercase mb-1.5">
+                Durasi Perpanjangan (Bulan)
+              </label>
+              <input
+                type="number"
+                min={1}
+                max={60}
+                value={txDurasi}
+                onChange={(e) => {
+                  const d = Math.max(1, Number(e.target.value) || 1);
+                  setTxDurasi(d);
+                  const matchedRoom = propRooms.find(
+                    (r) => r.nomorKamar === txKamar
+                  );
+                  if (matchedRoom) {
+                    setTxJumlah(String(matchedRoom.hargaBulanan * d));
+                    setTxDeskripsi(`Perpanjangan ${d} bulan`);
+                  }
+                }}
+                className="w-full px-4 py-2.5 text-sm brutal-input font-mono font-black"
+              />
+            </div>
             <div>
               <label className="block text-xs font-bold uppercase mb-1.5">
                 Metode Pembayaran

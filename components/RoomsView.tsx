@@ -49,6 +49,7 @@ export function RoomsView({
     updateTenant,
     removeTenant,
     markTenantPaid,
+    addTransaction,
     billingSettings,
     isSyncing,
   } = useStore();
@@ -60,6 +61,14 @@ export function RoomsView({
   const [confirmCheckoutId, setConfirmCheckoutId] = useState<string | null>(null);
   const [confirmDeleteRoom, setConfirmDeleteRoom] = useState<Room | null>(null);
   const [renewTenantId, setRenewTenantId] = useState<string | null>(null);
+  const [pendingDateEdit, setPendingDateEdit] = useState<{
+    tenantId: string;
+    label: string;
+    tanggalMasuk: string;
+    jatuhTempoBerikutnya: string;
+  } | null>(null);
+  const [recordExtensionTx, setRecordExtensionTx] = useState(true);
+  const [extensionMetode, setExtensionMetode] = useState<PaymentMethod>("Cash");
 
   // Room Form State
   const [roomPropId, setRoomPropId] = useState(properties[0]?.id ?? "");
@@ -493,27 +502,30 @@ export function RoomsView({
                             primary.tipeSewa === "bulanan"
                               ? addMonthsToDate(newDate, 1, dueDay)
                               : addYearsToDate(newDate, 1);
-                          updateTenant(primary.id, {
-                            nama: primary.nama,
-                            noHp: primary.noHp,
-                            catatan: primary.catatan,
-                            fotoKtp: primary.fotoKtp,
+                          setPendingDateEdit({
+                            tenantId: primary.id,
+                            label: `Ubah Tanggal Masuk menjadi ${newDate} (Jatuh Tempo: ${nextDue})`,
                             tanggalMasuk: newDate,
                             jatuhTempoBerikutnya: nextDue,
                           });
                         }}
                       />
                     </div>
-                    <div className="p-2.5 bg-[#FFFFFF] border-2 border-[#18191F] rounded-xl flex flex-col justify-center space-y-1">
+                    <div className="p-2.5 bg-[#FFFFFF] border-2 border-[#18191F] rounded-xl space-y-1">
                       <span className="text-[#555555] block font-bold">
-                        Jatuh Tempo ({primary.tipeSewa === "bulanan" ? "Bulanan" : "Tahunan"})
+                        Jatuh Tempo (Edit)
                       </span>
-                      <div className="font-mono font-black text-sm">
-                        {primary.jatuhTempoBerikutnya}
-                      </div>
-                      <span className="text-[10px] text-[#555555]">
-                        Berubah otomatis saat perpanjangan
-                      </span>
+                      <BrutalCalendar
+                        value={primary.jatuhTempoBerikutnya}
+                        onChange={(newDueDate) =>
+                          setPendingDateEdit({
+                            tenantId: primary.id,
+                            label: `Ubah Jatuh Tempo menjadi ${newDueDate}`,
+                            tanggalMasuk: primary.tanggalMasuk,
+                            jatuhTempoBerikutnya: newDueDate,
+                          })
+                        }
+                      />
                     </div>
                   </div>
 
@@ -583,6 +595,123 @@ export function RoomsView({
             );
           })()}
         </div>
+
+        {/* Modal Konfirmasi Simpan Perubahan Tanggal */}
+        {pendingDateEdit && (() => {
+          const targetOcc = tenants.find(
+            (t) => t.id === pendingDateEdit.tenantId
+          );
+          const targetRoom = targetOcc
+            ? rooms.find((r) => r.id === targetOcc.roomId)
+            : undefined;
+
+          let monthsDiff = 0;
+          if (targetOcc) {
+            const oldD = new Date(targetOcc.jatuhTempoBerikutnya + "T00:00:00");
+            const newD = new Date(pendingDateEdit.jatuhTempoBerikutnya + "T00:00:00");
+            monthsDiff =
+              (newD.getFullYear() - oldD.getFullYear()) * 12 +
+              (newD.getMonth() - oldD.getMonth());
+          }
+          const extAmount =
+            monthsDiff > 0 && targetRoom
+              ? targetRoom.hargaBulanan * monthsDiff
+              : 0;
+
+          return (
+            <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+              <div className="bg-[#FFF4F1] border-2 border-[#18191F] rounded-2xl shadow-[0px_6px_0px_#18191F] w-full max-w-md p-6 space-y-4">
+                <h3 className="text-lg font-black">Konfirmasi Simpan Perubahan</h3>
+                <p className="text-sm text-[#333333]">
+                  Yakin ingin menyimpan perubahan:{" "}
+                  <span className="font-bold">{pendingDateEdit.label}</span>?
+                </p>
+
+                {monthsDiff > 0 && extAmount > 0 && (
+                  <div className="p-3.5 bg-[#FFF4CC] border-2 border-[#18191F] rounded-xl space-y-2.5 text-xs">
+                    <label className="flex items-start gap-2 cursor-pointer font-bold">
+                      <input
+                        type="checkbox"
+                        checked={recordExtensionTx}
+                        onChange={(e) => setRecordExtensionTx(e.target.checked)}
+                        className="mt-0.5"
+                      />
+                      <span>
+                        Catat sebagai perpanjangan{" "}
+                        <span className="font-mono font-black">
+                          {monthsDiff} bulan ({formatRupiah(extAmount)})
+                        </span>{" "}
+                        ke menu Transaksi
+                      </span>
+                    </label>
+                    {recordExtensionTx && (
+                      <div className="grid grid-cols-3 gap-1.5 pt-1">
+                        {(["Cash", "Transfer", "QRIS"] as const).map((m) => (
+                          <button
+                            key={m}
+                            type="button"
+                            onClick={() => setExtensionMetode(m)}
+                            className={`py-1.5 text-[11px] font-black border border-[#18191F] rounded-lg ${
+                              extensionMetode === m
+                                ? "bg-[#00C6AE]"
+                                : "bg-[#FFFFFF]"
+                            }`}
+                          >
+                            {m}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                <div className="flex justify-end gap-2 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setPendingDateEdit(null)}
+                    className="px-4 py-2 bg-[#FFFFFF] text-xs font-bold brutal-btn"
+                  >
+                    Batal
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isSyncing}
+                    onClick={async () => {
+                      if (!targetOcc) return;
+                      await updateTenant(pendingDateEdit.tenantId, {
+                        nama: targetOcc.nama,
+                        noHp: targetOcc.noHp,
+                        catatan: targetOcc.catatan,
+                        fotoKtp: targetOcc.fotoKtp,
+                        tanggalMasuk: pendingDateEdit.tanggalMasuk,
+                        jatuhTempoBerikutnya: pendingDateEdit.jatuhTempoBerikutnya,
+                      });
+                      if (
+                        recordExtensionTx &&
+                        monthsDiff > 0 &&
+                        extAmount > 0 &&
+                        targetRoom
+                      ) {
+                        await addTransaction({
+                          propertyId: targetOcc.propertyId,
+                          tanggal: new Date().toISOString().split("T")[0],
+                          tipe: "pemasukan",
+                          kategori: "Sewa Kamar",
+                          deskripsi: `[${extensionMetode}] Perpanjangan ${monthsDiff} bulan ${targetRoom.nomorKamar} (${targetOcc.nama})`,
+                          jumlah: extAmount,
+                        });
+                      }
+                      setPendingDateEdit(null);
+                    }}
+                    className="px-4 py-2 bg-[#00C6AE] text-[#18191F] text-xs font-black brutal-btn"
+                  >
+                    {isSyncing ? "Menyimpan..." : "Ya, Simpan"}
+                  </button>
+                </div>
+              </div>
+            </div>
+          );
+        })()}
 
         {/* Modal Konfirmasi Perpanjangan & Upload Bukti Bayar */}
         {renewTenantId && (() => {
