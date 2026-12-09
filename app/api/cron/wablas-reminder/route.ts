@@ -66,6 +66,7 @@ export async function GET(request: Request) {
         t.tipe_sewa AS "tipeSewa",
         t.tanggal_masuk::text AS "tanggalMasuk",
         t.jatuh_tempo_berikutnya::text AS "jatuhTempo",
+        r.id AS "roomId",
         r.nomor_kamar AS "nomorKamar",
         r.harga_bulanan AS "hargaBulanan",
         r.harga_tahunan AS "hargaTahunan",
@@ -79,6 +80,10 @@ export async function GET(request: Request) {
       WHERE t.jatuh_tempo_berikutnya <= ${hariIni}::date
     `;
 
+    const baseUrl =
+      process.env.NEXT_PUBLIC_APP_URL?.replace(/\/+$/, "") ||
+      "https://kostkostanmedan.com";
+
     const results = [];
     for (const tenant of dueTenants) {
       const tagihan =
@@ -87,20 +92,26 @@ export async function GET(request: Request) {
           : tenant.hargaTahunan;
       const nominal = new Intl.NumberFormat("id-ID").format(tagihan);
       const reminderIndex = reminderDays.indexOf(currentDayOfMonth) + 1;
+      const laporUrl = `${baseUrl}/lapor/${tenant.roomId}`;
 
       const message =
-        `Halo *${tenant.nama}*,\n\n` +
-        `Ini adalah *Pengingat ke-${reminderIndex}* pembayaran sewa kamar kost Anda:\n\n` +
+        `Yth. *${tenant.nama}*,\n\n` +
+        `Berikut kami sampaikan *Pengingat Pembayaran Sewa (Tahap ${reminderIndex})* untuk hunian Anda:\n\n` +
+        `----------------------------\n` +
         `*Properti:* ${tenant.namaProperti}\n` +
         `*Alamat:* ${tenant.alamatProperti}\n` +
         `*Kamar:* ${tenant.nomorKamar}\n` +
-        `*Tipe Sewa:* ${tenant.tipeSewa === "bulanan" ? "Bulanan" : "Tahunan"}\n` +
-        `*Tanggal Masuk:* ${tenant.tanggalMasuk}\n` +
+        `*Paket Sewa:* ${tenant.tipeSewa === "bulanan" ? "Bulanan" : "Tahunan"}\n` +
         `*Jatuh Tempo:* ${tenant.jatuhTempo}\n` +
-        `*Total Tagihan:* Rp ${nominal}\n\n` +
-        `Mohon segera melakukan pembayaran dan kirimkan bukti transfer ke admin:\n` +
+        `*Total Tagihan:* Rp ${nominal}\n` +
+        `----------------------------\n\n` +
+        `Mohon melakukan pembayaran sebelum atau tepat pada tanggal jatuh tempo dan kirimkan bukti transfer kepada admin:\n` +
         `*Admin:* ${tenant.namaAdmin} (${tenant.nomorAdmin})\n\n` +
-        `Terima kasih atas perhatiannya.`;
+        `Apabila terdapat kendala pada kamar atau fasilitas bersama, silakan sampaikan melalui link pelaporan resmi berikut:\n` +
+        `${laporUrl}\n\n` +
+        `Terima kasih atas kerja sama dan perhatiannya.\n` +
+        `Salam hangat,\n` +
+        `*Manajemen ${tenant.namaProperti}*`;
 
       const res = await sendWablasMessage(tenant.noHp, message);
       results.push({ nama: tenant.nama, jatuhTempo: tenant.jatuhTempo, res });

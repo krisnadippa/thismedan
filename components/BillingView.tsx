@@ -20,6 +20,10 @@ function buildReminderWaUrl(
   phone: string,
   tenantName: string,
   propName: string,
+  propAlamat: string,
+  adminName: string,
+  adminPhone: string,
+  roomId: string,
   roomNomor: string,
   tarif: number,
   dueDate: string,
@@ -31,14 +35,30 @@ function buildReminderWaUrl(
     : digits.startsWith("62")
     ? digits
     : `62${digits}`;
+  const origin =
+    typeof window !== "undefined"
+      ? window.location.origin
+      : "https://kostkostanmedan.com";
+  const laporUrl = `${origin}/lapor/${roomId}`;
   const msg =
-    `Halo *${tenantName}*,\n\n` +
-    `Ini adalah *Pengingat ke-${reminderIdx + 1}* pembayaran sewa kamar kost Anda:\n\n` +
+    `Yth. *${tenantName}*,\n\n` +
+    `Berikut kami sampaikan *Pengingat Pembayaran Sewa (Tahap ${
+      reminderIdx + 1
+    })* untuk hunian Anda:\n\n` +
+    `----------------------------\n` +
     `*Properti:* ${propName}\n` +
+    `*Alamat:* ${propAlamat}\n` +
     `*Kamar:* ${roomNomor}\n` +
     `*Jatuh Tempo:* ${dueDate}\n` +
-    `*Total Tagihan:* ${formatRupiah(tarif)}\n\n` +
-    `Mohon segera melakukan pembayaran dan kirimkan bukti transfer ke admin. Terima kasih.`;
+    `*Total Tagihan:* ${formatRupiah(tarif)}\n` +
+    `----------------------------\n\n` +
+    `Mohon melakukan pembayaran dan kirimkan bukti transfer kepada admin:\n` +
+    `*Admin:* ${adminName} (${adminPhone})\n\n` +
+    `Apabila terdapat kendala pada kamar atau fasilitas bersama, silakan sampaikan melalui link pelaporan resmi berikut:\n` +
+    `${laporUrl}\n\n` +
+    `Terima kasih atas perhatiannya.\n` +
+    `Salam hangat,\n` +
+    `*Manajemen ${propName}*`;
   return `https://wa.me/${normalized}?text=${encodeURIComponent(msg)}`;
 }
 
@@ -256,6 +276,10 @@ export function BillingView({
                         primary.noHp,
                         primary.nama,
                         prop?.nama ?? "Kost",
+                        prop?.alamat ?? "-",
+                        prop?.namaAdmin ?? "Admin",
+                        prop?.nomorAdmin ?? "-",
+                        room.id,
                         room.nomorKamar,
                         tarif,
                         formatTanggalIndo(primary.jatuhTempoBerikutnya),
@@ -379,6 +403,10 @@ export function BillingView({
                                   primary.noHp,
                                   primary.nama,
                                   prop?.nama ?? "Kost",
+                                  prop?.alamat ?? "-",
+                                  prop?.namaAdmin ?? "Admin",
+                                  prop?.nomorAdmin ?? "-",
+                                  room.id,
                                   room.nomorKamar,
                                   tarif,
                                   formatTanggalIndo(
