@@ -22,13 +22,27 @@ export function TenantsView({ searchQuery }: TenantsViewProps) {
   const [editCatatan, setEditCatatan] = useState("");
   const [editFotoKtp, setEditFotoKtp] = useState("");
 
-  const filteredTenants = tenants.filter((t) => {
-    const matchesProp = filterProp === "all" || t.propertyId === filterProp;
-    const matchesSearch =
-      t.nama.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      t.noHp.includes(searchQuery);
-    return matchesProp && matchesSearch;
-  });
+  const filteredTenants = tenants
+    .filter((t) => {
+      const matchesProp = filterProp === "all" || t.propertyId === filterProp;
+      const matchesSearch =
+        t.nama.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        t.noHp.includes(searchQuery);
+      return matchesProp && matchesSearch;
+    })
+    .sort((a, b) => {
+      const propA = properties.find((p) => p.id === a.propertyId)?.nama ?? "";
+      const propB = properties.find((p) => p.id === b.propertyId)?.nama ?? "";
+      const propCmp = propA.localeCompare(propB, "id", { sensitivity: "base" });
+      if (propCmp !== 0) return propCmp;
+
+      const roomA = rooms.find((r) => r.id === a.roomId)?.nomorKamar ?? "";
+      const roomB = rooms.find((r) => r.id === b.roomId)?.nomorKamar ?? "";
+      return roomA.localeCompare(roomB, "id", {
+        numeric: true,
+        sensitivity: "base",
+      });
+    });
 
   // FULL PAGE: Detail Penghuni
   if (selectedTenant) {

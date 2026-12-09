@@ -236,9 +236,14 @@ export function PropertiesView({
             </button>
             <button
               type="submit"
-              className="px-6 py-2.5 bg-[#FFBD12] text-xs font-black brutal-btn"
+              disabled={isSyncing}
+              className="px-6 py-2.5 bg-[#FFBD12] text-xs font-black brutal-btn disabled:opacity-60"
             >
-              {formMode === "edit" ? "Simpan Perubahan" : "Simpan Properti"}
+              {isSyncing
+                ? "Menyimpan..."
+                : formMode === "edit"
+                ? "Simpan Perubahan"
+                : "Simpan Properti"}
             </button>
           </div>
         </form>

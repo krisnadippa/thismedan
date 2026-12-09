@@ -58,6 +58,7 @@ export function RoomsView({
   const [editingRoomId, setEditingRoomId] = useState<string | null>(null);
   const [assignRoomId, setAssignRoomId] = useState<string | null>(null);
   const [confirmCheckoutId, setConfirmCheckoutId] = useState<string | null>(null);
+  const [confirmDeleteRoom, setConfirmDeleteRoom] = useState<Room | null>(null);
   const [renewTenantId, setRenewTenantId] = useState<string | null>(null);
 
   // Room Form State
@@ -433,9 +434,14 @@ export function RoomsView({
             </button>
             <button
               type="submit"
-              className="px-6 py-2.5 bg-[#F95A2C] text-[#FFFFFF] text-xs font-black brutal-btn"
+              disabled={isSyncing}
+              className="px-6 py-2.5 bg-[#F95A2C] text-[#FFFFFF] text-xs font-black brutal-btn disabled:opacity-60"
             >
-              {subView === "edit-room" ? "Simpan Perubahan" : "Simpan Kamar"}
+              {isSyncing
+                ? "Menyimpan..."
+                : subView === "edit-room"
+                ? "Simpan Perubahan"
+                : "Simpan Kamar"}
             </button>
           </div>
         </form>
@@ -1103,7 +1109,7 @@ export function RoomsView({
                     </button>
                     <button
                       type="button"
-                      onClick={() => deleteRoom(room.id)}
+                      onClick={() => setConfirmDeleteRoom(room)}
                       className="flex-1 py-1.5 bg-[#F95A2C] text-[#FFFFFF] text-xs font-black brutal-btn"
                     >
                       Hapus
@@ -1116,6 +1122,42 @@ export function RoomsView({
               </div>
             </div>
           ))}
+        </div>
+      )}
+      {/* Modal Konfirmasi Hapus Kamar */}
+      {confirmDeleteRoom && (
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+          <div className="bg-[#FFF4F1] border-2 border-[#18191F] rounded-2xl shadow-[0px_6px_0px_#18191F] w-full max-w-md p-6 space-y-4">
+            <h3 className="text-lg font-black">Konfirmasi Hapus Kamar</h3>
+            <p className="text-sm text-[#333333]">
+              Yakin ingin menghapus{" "}
+              <span className="font-mono font-black">
+                Kamar {confirmDeleteRoom.nomorKamar}
+              </span>
+              ? Penghuni yang terdaftar di kamar ini juga akan terhapus, namun{" "}
+              <strong>riwayat transaksi keuangan tetap aman</strong>.
+            </p>
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setConfirmDeleteRoom(null)}
+                className="px-4 py-2 bg-[#FFFFFF] text-xs font-bold brutal-btn"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                disabled={isSyncing}
+                onClick={async () => {
+                  await deleteRoom(confirmDeleteRoom.id);
+                  setConfirmDeleteRoom(null);
+                }}
+                className="px-4 py-2 bg-[#F95A2C] text-[#FFFFFF] text-xs font-black brutal-btn disabled:opacity-60"
+              >
+                {isSyncing ? "Menghapus..." : "Ya, Hapus Kamar"}
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>

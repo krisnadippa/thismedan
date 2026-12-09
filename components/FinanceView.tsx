@@ -62,6 +62,7 @@ export function FinanceView() {
     addTransaction,
     updateTransaction,
     deleteTransaction,
+    isSyncing,
   } = useStore();
 
   const [selectedMonth, setSelectedMonth] = useState<string>(
@@ -75,6 +76,8 @@ export function FinanceView() {
   const [filterTipe, setFilterTipe] = useState<"all" | "pemasukan" | "pengeluaran">("all");
   const [showAdd, setShowAdd] = useState(false);
   const [editingTxId, setEditingTxId] = useState<string | null>(null);
+  const [confirmDeleteTx, setConfirmDeleteTx] =
+    useState<FinanceTransaction | null>(null);
 
   // Form
   const [txPropId, setTxPropId] = useState(properties[0]?.id ?? "");
@@ -151,9 +154,9 @@ export function FinanceView() {
     setShowAdd(true);
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!txPropId || !txJumlah) return;
+    if (!txPropId || !txJumlah || isSyncing) return;
     const ket = txDeskripsi.trim() || "Sewa 1 bulan";
     const builtDeskripsi =
       txKamar.trim() || txPenghuni.trim()
@@ -171,9 +174,9 @@ export function FinanceView() {
       jumlah: Number(txJumlah),
     };
     if (editingTxId) {
-      updateTransaction(editingTxId, payload);
+      await updateTransaction(editingTxId, payload);
     } else {
-      addTransaction(payload);
+      await addTransaction(payload);
     }
     setEditingTxId(null);
     setTxDeskripsi("");
@@ -1038,7 +1041,7 @@ export function FinanceView() {
                           </button>
                           <button
                             type="button"
-                            onClick={() => deleteTransaction(tx.id)}
+                            onClick={() => setConfirmDeleteTx(tx)}
                             className="px-2.5 py-1 bg-[#F95A2C] text-[#FFFFFF] text-[11px] font-black brutal-btn"
                           >
                             Hapus
@@ -1054,7 +1057,41 @@ export function FinanceView() {
         </div>
       </div>
 
-      {/* Modal dihapus karena sudah menggunakan halaman penuh */}
+      {/* Modal Konfirmasi Hapus Transaksi */}
+      {confirmDeleteTx && (
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+          <div className="bg-[#FFF4F1] border-2 border-[#18191F] rounded-2xl shadow-[0px_6px_0px_#18191F] w-full max-w-md p-6 space-y-4">
+            <h3 className="text-lg font-black">Konfirmasi Hapus Transaksi</h3>
+            <p className="text-sm text-[#333333]">
+              Yakin ingin menghapus transaksi{" "}
+              <span className="font-mono font-black">
+                {formatRupiah(confirmDeleteTx.jumlah)}
+              </span>{" "}
+              ({confirmDeleteTx.tanggal})?
+            </p>
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setConfirmDeleteTx(null)}
+                className="px-4 py-2 bg-[#FFFFFF] text-xs font-bold brutal-btn"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                disabled={isSyncing}
+                onClick={async () => {
+                  await deleteTransaction(confirmDeleteTx.id);
+                  setConfirmDeleteTx(null);
+                }}
+                className="px-4 py-2 bg-[#F95A2C] text-[#FFFFFF] text-xs font-black brutal-btn"
+              >
+                {isSyncing ? "Menghapus..." : "Ya, Hapus"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
