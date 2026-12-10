@@ -27,7 +27,7 @@ export function DashboardView({ onNavigate }: DashboardViewProps) {
     useStore();
 
   const totalRooms = rooms.length;
-  const occupiedRooms = tenants.length;
+  const occupiedRooms = new Set(tenants.map((t) => t.roomId)).size;
   const occupancyRate =
     totalRooms > 0 ? Math.round((occupiedRooms / totalRooms) * 100) : 0;
 

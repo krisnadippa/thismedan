@@ -371,7 +371,11 @@ export function PropertiesView({
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
           {filteredProperties.map((prop) => {
             const propRooms = rooms.filter((r) => r.propertyId === prop.id);
-            const propTenants = tenants.filter((t) => t.propertyId === prop.id);
+            const occupiedRoomCount = new Set(
+              tenants
+                .filter((t) => t.propertyId === prop.id)
+                .map((t) => t.roomId)
+            ).size;
 
             return (
               <div
@@ -395,7 +399,7 @@ export function PropertiesView({
                       </div>
                     )}
                     <span className="absolute top-2.5 right-2.5 px-2.5 py-0.5 bg-[#18191F] text-[#FFFFFF] text-[11px] font-mono font-bold rounded-full">
-                      {propTenants.length}/{propRooms.length} Terisi
+                      {occupiedRoomCount}/{propRooms.length} Terisi
                     </span>
                   </div>
 
