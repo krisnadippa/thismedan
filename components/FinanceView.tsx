@@ -48,6 +48,13 @@ function parseTxDetails(deskripsi: string) {
     keterangan = `${sewaMatch[1]} ${sewaMatch[2]}`;
     kamar = sewaMatch[3].trim();
     penghuni = sewaMatch[4].trim();
+  } else {
+    const genericMatch = text.match(/^(.*?)\s+kamar\s+(.+?)\s*\(([^)]+)\)/i);
+    if (genericMatch) {
+      keterangan = genericMatch[1].trim() || "Transaksi";
+      kamar = genericMatch[2].trim();
+      penghuni = genericMatch[3].trim();
+    }
   }
 
   return { metode, kamar, penghuni, keterangan };
