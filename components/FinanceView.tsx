@@ -74,6 +74,7 @@ export function FinanceView() {
   );
   const [filterProp, setFilterProp] = useState<string>("all");
   const [filterTipe, setFilterTipe] = useState<"all" | "pemasukan" | "pengeluaran">("all");
+  const [sortBy, setSortBy] = useState<"newest" | "oldest" | "amount">("newest");
   const [showAdd, setShowAdd] = useState(false);
   const [editingTxId, setEditingTxId] = useState<string | null>(null);
   const [confirmDeleteTx, setConfirmDeleteTx] =
@@ -101,6 +102,13 @@ export function FinanceView() {
       return matchMonth && matchProp && matchTipe;
     })
     .sort((a, b) => {
+      if (sortBy === "oldest") {
+        const d = a.tanggal.localeCompare(b.tanggal);
+        return d !== 0 ? d : a.id.localeCompare(b.id);
+      }
+      if (sortBy === "amount") {
+        return b.jumlah - a.jumlah;
+      }
       const dateCmp = b.tanggal.localeCompare(a.tanggal);
       if (dateCmp !== 0) return dateCmp;
       return b.id.localeCompare(a.id);
@@ -759,6 +767,18 @@ export function FinanceView() {
           <option value="all">Semua Transaksi</option>
           <option value="pemasukan">Semua Pemasukan</option>
           <option value="pengeluaran">Semua Pengeluaran</option>
+        </select>
+
+        <select
+          value={sortBy}
+          onChange={(e) =>
+            setSortBy(e.target.value as "newest" | "oldest" | "amount")
+          }
+          className="px-3 py-2 text-xs font-bold brutal-input"
+        >
+          <option value="newest">Terbaru</option>
+          <option value="oldest">Terlama</option>
+          <option value="amount">Nominal Terbesar</option>
         </select>
       </div>
 

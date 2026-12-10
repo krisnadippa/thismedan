@@ -39,6 +39,7 @@ export function PropertiesView({
   const [confirmDeleteProp, setConfirmDeleteProp] = useState<Property | null>(
     null
   );
+  const [sortBy, setSortBy] = useState<"newest" | "oldest" | "name">("newest");
 
   const [propNama, setPropNama] = useState("");
   const [propAlamat, setPropAlamat] = useState("");
@@ -99,11 +100,17 @@ export function PropertiesView({
     setFormMode("none");
   };
 
-  const filteredProperties = properties.filter(
-    (p) =>
-      p.nama.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      p.alamat.toLowerCase().includes(searchQuery.toLowerCase())
-  );
+  const filteredProperties = properties
+    .filter(
+      (p) =>
+        p.nama.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        p.alamat.toLowerCase().includes(searchQuery.toLowerCase())
+    )
+    .sort((a, b) => {
+      if (sortBy === "newest") return b.id.localeCompare(a.id);
+      if (sortBy === "oldest") return a.id.localeCompare(b.id);
+      return a.nama.localeCompare(b.nama, "id", { sensitivity: "base" });
+    });
 
   // FULL PAGE: Add / Edit Property
   if (formMode !== "none") {
@@ -334,13 +341,26 @@ export function PropertiesView({
             Kelola daftar properti kos, alamat, dan admin penanggung jawab.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={openAdd}
-          className="px-4 py-2.5 bg-[#FFBD12] text-[#18191F] text-sm font-black brutal-btn flex items-center gap-2 self-start sm:self-auto"
-        >
-          <IconPlus size={16} /> Tambah Properti
-        </button>
+        <div className="flex flex-wrap items-center gap-3 self-start sm:self-auto">
+          <select
+            value={sortBy}
+            onChange={(e) =>
+              setSortBy(e.target.value as "newest" | "oldest" | "name")
+            }
+            className="px-3 py-2 text-xs font-bold brutal-input"
+          >
+            <option value="newest">Terbaru</option>
+            <option value="oldest">Terlama</option>
+            <option value="name">Nama A-Z</option>
+          </select>
+          <button
+            type="button"
+            onClick={openAdd}
+            className="px-4 py-2.5 bg-[#FFBD12] text-[#18191F] text-sm font-black brutal-btn flex items-center gap-2"
+          >
+            <IconPlus size={16} /> Tambah Properti
+          </button>
+        </div>
       </div>
 
       {filteredProperties.length === 0 ? (

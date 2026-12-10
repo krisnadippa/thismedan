@@ -76,6 +76,7 @@ export function BillingView({
   const [filterStatus, setFilterStatus] = useState<"all" | "due" | "safe">(
     initialFilterStatus
   );
+  const [sortBy, setSortBy] = useState<"due" | "newest" | "oldest">("due");
   const [renewTenant, setRenewTenant] = useState<Tenant | null>(null);
 
   // Kelompokkan penagihan per kamar (bukan per penghuni)
@@ -110,6 +111,13 @@ export function BillingView({
         (filterStatus === "safe" && !isDue);
 
       return matchProp && matchSearch && matchStatus;
+    })
+    .sort((a, b) => {
+      if (sortBy === "newest") return b.primary.id.localeCompare(a.primary.id);
+      if (sortBy === "oldest") return a.primary.id.localeCompare(b.primary.id);
+      return a.primary.jatuhTempoBerikutnya.localeCompare(
+        b.primary.jatuhTempoBerikutnya
+      );
     });
 
   return (
@@ -123,6 +131,17 @@ export function BillingView({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <select
+            value={sortBy}
+            onChange={(e) =>
+              setSortBy(e.target.value as "due" | "newest" | "oldest")
+            }
+            className="px-3 py-2 text-xs font-bold brutal-input"
+          >
+            <option value="due">Jatuh Tempo Terdekat</option>
+            <option value="newest">Terbaru</option>
+            <option value="oldest">Terlama</option>
+          </select>
           <select
             value={filterProp}
             onChange={(e) => setFilterProp(e.target.value)}

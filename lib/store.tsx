@@ -122,15 +122,25 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     let active = true;
-    fetch("/api/state")
-      .then((res) => (res.ok ? res.json() : null))
+    fetch("/api/state", { cache: "no-store" })
+      .then(async (res) => {
+        if (res.status === 401) {
+          window.location.href = "/login";
+          return null;
+        }
+        if (!res.ok) {
+          showToast("Gagal memuat data dari database.", "error");
+          return null;
+        }
+        return res.json();
+      })
       .then((data) => {
         if (active && data && Array.isArray(data.properties)) {
           setState(data);
         }
       })
       .catch(() => {
-        // Fallback to empty state
+        if (active) showToast("Koneksi ke server gagal.", "error");
       });
     return () => {
       active = false;

@@ -55,6 +55,7 @@ export function RoomsView({
   } = useStore();
 
   const [filterProp, setFilterProp] = useState<string>(initialFilterProp);
+  const [sortBy, setSortBy] = useState<"room" | "newest" | "oldest">("room");
   const [subView, setSubView] = useState<RoomSubView>("list");
   const [editingRoomId, setEditingRoomId] = useState<string | null>(null);
   const [assignRoomId, setAssignRoomId] = useState<string | null>(null);
@@ -216,12 +217,14 @@ export function RoomsView({
         .includes(searchQuery.toLowerCase());
       return matchProp && matchSearch;
     })
-    .sort((a, b) =>
-      a.nomorKamar.localeCompare(b.nomorKamar, "id", {
+    .sort((a, b) => {
+      if (sortBy === "newest") return b.id.localeCompare(a.id);
+      if (sortBy === "oldest") return a.id.localeCompare(b.id);
+      return a.nomorKamar.localeCompare(b.nomorKamar, "id", {
         numeric: true,
         sensitivity: "base",
-      })
-    );
+      });
+    });
 
   const groupedRooms = properties
     .map((prop) => ({
@@ -1100,6 +1103,17 @@ export function RoomsView({
                 {p.nama}
               </option>
             ))}
+          </select>
+          <select
+            value={sortBy}
+            onChange={(e) =>
+              setSortBy(e.target.value as "room" | "newest" | "oldest")
+            }
+            className="px-3 py-2 text-xs font-bold brutal-input"
+          >
+            <option value="room">Urut Nomor Kamar</option>
+            <option value="newest">Terbaru</option>
+            <option value="oldest">Terlama</option>
           </select>
           <button
             type="button"

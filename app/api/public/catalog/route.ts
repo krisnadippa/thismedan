@@ -21,8 +21,8 @@ export async function GET() {
           p.gambar,
           p.maps_url AS "mapsUrl",
           p.created_at::text AS "createdAt",
-          COUNT(r.id)::int AS "totalKamar",
-          COUNT(r.id) FILTER (WHERE t.id IS NULL)::int AS "kamarTersedia"
+          COUNT(DISTINCT r.id)::int AS "totalKamar",
+          COUNT(DISTINCT r.id) FILTER (WHERE t.id IS NULL)::int AS "kamarTersedia"
         FROM properties p
         LEFT JOIN rooms r ON r.property_id = p.id
         LEFT JOIN tenants t ON t.room_id = r.id
@@ -38,15 +38,14 @@ export async function GET() {
           r.harga_tahunan AS "hargaTahunan",
           r.fasilitas,
           r.gambar,
-          (t.id IS NULL) AS "tersedia",
+          (NOT EXISTS (SELECT 1 FROM tenants t WHERE t.room_id = r.id)) AS "tersedia",
           p.nama AS "namaProperti",
           p.alamat AS "alamatProperti",
           p.nama_admin AS "namaAdmin",
           p.nomor_admin AS "nomorAdmin"
         FROM rooms r
         JOIN properties p ON p.id = r.property_id
-        LEFT JOIN tenants t ON t.room_id = r.id
-        ORDER BY (t.id IS NULL) DESC, r.harga_bulanan ASC, r.nomor_kamar ASC
+        ORDER BY (NOT EXISTS (SELECT 1 FROM tenants t WHERE t.room_id = r.id)) DESC, r.harga_bulanan ASC, r.nomor_kamar ASC
       `,
     ]);
 

@@ -15,6 +15,7 @@ export function ReportsView({ searchQuery }: ReportsViewProps) {
 
   const [filterProp, setFilterProp] = useState<string>("all");
   const [filterStatus, setFilterStatus] = useState<string>("all");
+  const [sortBy, setSortBy] = useState<"newest" | "oldest">("newest");
   const [showAdd, setShowAdd] = useState(false);
   const [selectedReport, setSelectedReport] = useState<TenantReport | null>(
     null
@@ -30,14 +31,20 @@ export function ReportsView({ searchQuery }: ReportsViewProps) {
 
   const availableRooms = rooms.filter((r) => r.propertyId === repPropId);
 
-  const filteredReports = reports.filter((r) => {
-    const matchProp = filterProp === "all" || r.propertyId === filterProp;
-    const matchStatus = filterStatus === "all" || r.status === filterStatus;
-    const matchSearch =
-      r.judul.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      r.namaPenghuni.toLowerCase().includes(searchQuery.toLowerCase());
-    return matchProp && matchStatus && matchSearch;
-  });
+  const filteredReports = reports
+    .filter((r) => {
+      const matchProp = filterProp === "all" || r.propertyId === filterProp;
+      const matchStatus = filterStatus === "all" || r.status === filterStatus;
+      const matchSearch =
+        r.judul.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        r.namaPenghuni.toLowerCase().includes(searchQuery.toLowerCase());
+      return matchProp && matchStatus && matchSearch;
+    })
+    .sort((a, b) => {
+      if (sortBy === "oldest") return a.tanggal.localeCompare(b.tanggal);
+      const dateCmp = b.tanggal.localeCompare(a.tanggal);
+      return dateCmp !== 0 ? dateCmp : b.id.localeCompare(a.id);
+    });
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -169,6 +176,15 @@ export function ReportsView({ searchQuery }: ReportsViewProps) {
               {p.nama}
             </option>
           ))}
+        </select>
+
+        <select
+          value={sortBy}
+          onChange={(e) => setSortBy(e.target.value as "newest" | "oldest")}
+          className="px-3 py-2 text-xs font-bold brutal-input"
+        >
+          <option value="newest">Terbaru</option>
+          <option value="oldest">Terlama</option>
         </select>
 
         {(["all", "Baru", "Diproses", "Selesai"] as const).map((st) => (
