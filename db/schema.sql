@@ -54,7 +54,8 @@ CREATE TABLE IF NOT EXISTS finance_transactions (
   tipe TEXT NOT NULL CHECK (tipe IN ('pemasukan', 'pengeluaran')),
   kategori TEXT NOT NULL,
   deskripsi TEXT NOT NULL,
-  jumlah INTEGER NOT NULL
+  jumlah INTEGER NOT NULL,
+  bukti_bayar TEXT
 );
 
 CREATE TABLE IF NOT EXISTS app_settings (

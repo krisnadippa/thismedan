@@ -54,8 +54,8 @@ export async function POST(request: Request) {
         `;
         if (payload.transaction) {
           await sql`
-            INSERT INTO finance_transactions (id, property_id, tanggal, tipe, kategori, deskripsi, jumlah)
-            VALUES (${payload.transaction.id}, ${payload.transaction.propertyId}, ${payload.transaction.tanggal}, ${payload.transaction.tipe}, ${payload.transaction.kategori}, ${payload.transaction.deskripsi}, ${payload.transaction.jumlah})
+            INSERT INTO finance_transactions (id, property_id, tanggal, tipe, kategori, deskripsi, jumlah, bukti_bayar)
+            VALUES (${payload.transaction.id}, ${payload.transaction.propertyId}, ${payload.transaction.tanggal}, ${payload.transaction.tipe}, ${payload.transaction.kategori}, ${payload.transaction.deskripsi}, ${payload.transaction.jumlah}, ${payload.transaction.buktiBayar ?? null})
           `;
         }
 
@@ -103,8 +103,8 @@ export async function POST(request: Request) {
         }
         if (payload.transaction) {
           await sql`
-            INSERT INTO finance_transactions (id, property_id, tanggal, tipe, kategori, deskripsi, jumlah)
-            VALUES (${payload.transaction.id}, ${payload.transaction.propertyId}, ${payload.transaction.tanggal}, ${payload.transaction.tipe}, ${payload.transaction.kategori}, ${payload.transaction.deskripsi}, ${payload.transaction.jumlah})
+            INSERT INTO finance_transactions (id, property_id, tanggal, tipe, kategori, deskripsi, jumlah, bukti_bayar)
+            VALUES (${payload.transaction.id}, ${payload.transaction.propertyId}, ${payload.transaction.tanggal}, ${payload.transaction.tipe}, ${payload.transaction.kategori}, ${payload.transaction.deskripsi}, ${payload.transaction.jumlah}, ${payload.transaction.buktiBayar ?? null})
           `;
         }
 
@@ -182,8 +182,8 @@ export async function POST(request: Request) {
       }
       case "addTransaction": {
         await sql`
-          INSERT INTO finance_transactions (id, property_id, tanggal, tipe, kategori, deskripsi, jumlah)
-          VALUES (${payload.id}, ${payload.propertyId}, ${payload.tanggal}, ${payload.tipe}, ${payload.kategori}, ${payload.deskripsi}, ${payload.jumlah})
+          INSERT INTO finance_transactions (id, property_id, tanggal, tipe, kategori, deskripsi, jumlah, bukti_bayar)
+          VALUES (${payload.id}, ${payload.propertyId}, ${payload.tanggal}, ${payload.tipe}, ${payload.kategori}, ${payload.deskripsi}, ${payload.jumlah}, ${payload.buktiBayar ?? null})
         `;
         break;
       }
@@ -206,10 +206,12 @@ export async function POST(request: Request) {
       }
       case "updateBillingSettings": {
         await sql`
-          INSERT INTO app_settings (id, due_day, reminder_days)
-          VALUES ('default', ${payload.dueDay}, ${payload.reminderDays})
+          INSERT INTO app_settings (id, due_day, reminder_days, tata_tertib)
+          VALUES ('default', ${payload.dueDay}, ${payload.reminderDays}, ${payload.tataTertib ?? null})
           ON CONFLICT (id) DO UPDATE
-          SET due_day = EXCLUDED.due_day, reminder_days = EXCLUDED.reminder_days
+          SET due_day = EXCLUDED.due_day,
+              reminder_days = EXCLUDED.reminder_days,
+              tata_tertib = EXCLUDED.tata_tertib
         `;
         break;
       }

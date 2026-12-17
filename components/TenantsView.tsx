@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useStore } from "@/lib/store";
 import { formatRupiah, getDaysUntil, Tenant } from "@/lib/types";
 import { compressImage } from "@/lib/image";
@@ -21,6 +21,34 @@ export function TenantsView({ searchQuery }: TenantsViewProps) {
   const [editHp, setEditHp] = useState("");
   const [editCatatan, setEditCatatan] = useState("");
   const [editFotoKtp, setEditFotoKtp] = useState("");
+  const [loadingKtp, setLoadingKtp] = useState(false);
+
+  useEffect(() => {
+    if (!selectedTenant || selectedTenant.fotoKtp || !selectedTenant.hasKtp) {
+      return;
+    }
+    let cancelled = false;
+    setLoadingKtp(true);
+    fetch(`/api/media?type=ktp&id=${encodeURIComponent(selectedTenant.id)}`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (!cancelled && json?.data) {
+          setSelectedTenant((prev) =>
+            prev && prev.id === selectedTenant.id
+              ? { ...prev, fotoKtp: json.data }
+              : prev
+          );
+          setEditFotoKtp(json.data);
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setLoadingKtp(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedTenant?.id, selectedTenant?.hasKtp, selectedTenant?.fotoKtp]);
 
   const filteredTenants = tenants
     .filter((t) => {
@@ -151,16 +179,22 @@ export function TenantsView({ searchQuery }: TenantsViewProps) {
               </div>
             )}
 
-            {selectedTenant.fotoKtp && !isEditing && (
+            {(selectedTenant.fotoKtp || selectedTenant.hasKtp) && !isEditing && (
               <div className="p-3.5 bg-[#FFF4F1] border-2 border-[#18191F] rounded-xl space-y-2">
                 <span className="text-xs font-bold uppercase block">
                   Foto KTP Penghuni
                 </span>
-                <img
-                  src={selectedTenant.fotoKtp}
-                  alt={`KTP ${selectedTenant.nama}`}
-                  className="w-full max-h-56 object-contain rounded-xl border-2 border-[#18191F] bg-[#FFFFFF]"
-                />
+                {loadingKtp && !selectedTenant.fotoKtp ? (
+                  <div className="py-6 text-center text-xs font-bold text-[#555555]">
+                    Memuat foto KTP...
+                  </div>
+                ) : selectedTenant.fotoKtp ? (
+                  <img
+                    src={selectedTenant.fotoKtp}
+                    alt={`KTP ${selectedTenant.nama}`}
+                    className="w-full max-h-56 object-contain rounded-xl border-2 border-[#18191F] bg-[#FFFFFF]"
+                  />
+                ) : null}
               </div>
             )}
 

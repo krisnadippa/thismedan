@@ -33,6 +33,7 @@ export function ReportsView({ searchQuery }: ReportsViewProps) {
 
   const filteredReports = reports
     .filter((r) => {
+      if (r.kategori.includes("Pembayaran Sewa")) return false;
       const matchProp = filterProp === "all" || r.propertyId === filterProp;
       const matchStatus = filterStatus === "all" || r.status === filterStatus;
       const matchSearch =

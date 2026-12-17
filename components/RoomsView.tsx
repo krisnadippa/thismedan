@@ -723,15 +723,25 @@ export function RoomsView({
           return (
             <RenewPaymentModal
               tenant={targetOcc}
+              roomTenants={currentOccupants}
               room={rooms.find((r) => r.id === targetOcc.roomId)}
               onClose={() => setRenewTenantId(null)}
-              onConfirm={(months, metode, tanggalBayar, buktiBayar) => {
+              onConfirm={(
+                months,
+                metode,
+                tanggalBayar,
+                buktiBayar,
+                customAmount,
+                isPartial
+              ) => {
                 markTenantPaid(
                   targetOcc.id,
                   months,
                   metode,
                   tanggalBayar,
-                  buktiBayar
+                  buktiBayar,
+                  customAmount,
+                  isPartial
                 );
                 setRenewTenantId(null);
               }}

@@ -45,7 +45,9 @@ interface StoreContextValue extends AppState {
     months?: number,
     metodePembayaran?: PaymentMethod,
     tanggalBayar?: string,
-    buktiBayar?: string
+    buktiBayar?: string,
+    customAmount?: number,
+    isPartial?: boolean
   ) => void;
   updateBillingSettings: (settings: BillingSettings) => void;
   updateTenant: (
@@ -254,6 +256,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
               buktiBayar ? " [Bukti Terlampir]" : ""
             }`,
             jumlah: amount,
+            buktiBayar: buktiBayar || undefined,
           }
         : null;
 
@@ -274,7 +277,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     months = 1,
     metodePembayaran: PaymentMethod = "Cash",
     tanggalBayar?: string,
-    buktiBayar?: string
+    buktiBayar?: string,
+    customAmount?: number,
+    isPartial?: boolean
   ) => {
     const tenant = state.tenants.find((t) => t.id === tenantId);
     if (!tenant) return;
@@ -282,16 +287,18 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     const room = state.rooms.find((r) => r.id === tenant.roomId);
     const durasiBulan = Math.max(1, months);
     const dueDay = state.billingSettings?.dueDay || 1;
-    const amount = room
+    const defaultAmount = room
       ? tenant.tipeSewa === "bulanan"
         ? room.hargaBulanan * durasiBulan
         : room.hargaTahunan * durasiBulan
       : 0;
+    const amount = customAmount !== undefined ? customAmount : defaultAmount;
 
-    const nextDue =
-      tenant.tipeSewa === "bulanan"
-        ? addMonthsToDate(tenant.jatuhTempoBerikutnya, durasiBulan, dueDay)
-        : addYearsToDate(tenant.jatuhTempoBerikutnya, durasiBulan);
+    const nextDue = isPartial
+      ? tenant.jatuhTempoBerikutnya
+      : tenant.tipeSewa === "bulanan"
+      ? addMonthsToDate(tenant.jatuhTempoBerikutnya, durasiBulan, dueDay)
+      : addYearsToDate(tenant.jatuhTempoBerikutnya, durasiBulan);
 
     const payDate = tanggalBayar || new Date().toISOString().split("T")[0];
     const newTx: FinanceTransaction | null =
@@ -302,12 +309,17 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
             tanggal: payDate,
             tipe: "pemasukan",
             kategori: "Sewa Kamar",
-            deskripsi: `[${metodePembayaran}] Perpanjangan ${durasiBulan} ${
-              tenant.tipeSewa === "bulanan" ? "bulan" : "tahun"
-            } ${room?.nomorKamar ?? ""} (${tenant.nama})${
-              buktiBayar ? " [Bukti Terlampir]" : ""
-            }`,
+            deskripsi: isPartial
+              ? `[${metodePembayaran}] Cicilan / Bayar Sebagian ${
+                  room?.nomorKamar ?? ""
+                } (${tenant.nama})${buktiBayar ? " [Bukti Terlampir]" : ""}`
+              : `[${metodePembayaran}] Perpanjangan ${durasiBulan} ${
+                  tenant.tipeSewa === "bulanan" ? "bulan" : "tahun"
+                } ${room?.nomorKamar ?? ""} (${tenant.nama})${
+                  buktiBayar ? " [Bukti Terlampir]" : ""
+                }`,
             jumlah: amount,
+            buktiBayar: buktiBayar || undefined,
           }
         : null;
 

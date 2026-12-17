@@ -8,10 +8,16 @@ import { IconAlert, IconCheck, IconUpload } from "@/components/Icons";
 interface RoomInfo {
   roomId: string;
   nomorKamar: string;
+  hargaBulanan?: number;
+  hargaTahunan?: number;
   propertyId: string;
   namaProperti: string;
   alamatProperti: string;
   namaPenghuni: string | null;
+  tipeSewa?: "bulanan" | "tahunan" | null;
+  jatuhTempoBerikutnya?: string | null;
+  tataTertib?: string | null;
+  pendingProofImage?: string | null;
 }
 
 function LaporKamarContent() {
@@ -22,6 +28,7 @@ function LaporKamarContent() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
+  const [mode, setMode] = useState<"keluhan" | "bayar">("keluhan");
   const [lingkup, setLingkup] = useState<"Kamar" | "Fasilitas Umum">("Kamar");
   const [kategori, setKategori] = useState("Kerusakan");
   const [judul, setJudul] = useState("");
@@ -58,22 +65,43 @@ function LaporKamarContent() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!info || !judul.trim()) return;
+    if (!info) return;
+    if (mode === "keluhan" && !judul.trim()) return;
+    if (mode === "bayar" && !gambar) return;
+
     setSubmitting(true);
     try {
       const res = await fetch(`/api/lapor/${info.roomId}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          namaPenghuni: info.namaPenghuni || "Penghuni",
-          lingkup,
-          kategori,
-          judul: judul.trim(),
-          deskripsi: deskripsi.trim(),
-          gambar,
-        }),
+        body: JSON.stringify(
+          mode === "bayar"
+            ? {
+                namaPenghuni: info.namaPenghuni || "Penghuni",
+                lingkup: "Kamar",
+                kategori: "Pembayaran Sewa",
+                judul: `Konfirmasi Pembayaran Kamar ${info.nomorKamar}`,
+                deskripsi:
+                  deskripsi.trim() ||
+                  "Penghuni mengunggah bukti pembayaran sewa kamar.",
+                gambar,
+              }
+            : {
+                namaPenghuni: info.namaPenghuni || "Penghuni",
+                lingkup,
+                kategori,
+                judul: judul.trim(),
+                deskripsi: deskripsi.trim(),
+                gambar,
+              }
+        ),
       });
       if (res.ok) {
+        if (mode === "bayar" && gambar) {
+          setInfo((prev) =>
+            prev ? { ...prev, pendingProofImage: gambar } : prev
+          );
+        }
         setSubmitted(true);
       }
     } finally {
@@ -108,10 +136,15 @@ function LaporKamarContent() {
           <div className="w-12 h-12 bg-[#FFFFFF] border-2 border-[#18191F] rounded-full flex items-center justify-center mx-auto">
             <IconCheck size={24} />
           </div>
-          <h1 className="text-2xl font-black">Laporan Terkirim!</h1>
+          <h1 className="text-2xl font-black">
+            {mode === "bayar"
+              ? "Bukti Bayar Sudah Dikirim!"
+              : "Laporan Terkirim!"}
+          </h1>
           <p className="text-sm font-bold">
-            Terima kasih {info.namaPenghuni || "Penghuni"}. Laporan Anda untuk{" "}
-            {info.namaProperti} (Kamar {info.nomorKamar}) sudah masuk ke admin.
+            {mode === "bayar"
+              ? "Bukti bayar sudah dikirim, tunggu dicek admin ya."
+              : `Terima kasih ${info.namaPenghuni || "Penghuni"}. Laporan Anda untuk ${info.namaProperti} (Kamar ${info.nomorKamar}) sudah masuk ke admin.`}
           </p>
           <button
             type="button"
@@ -119,11 +152,14 @@ function LaporKamarContent() {
               setJudul("");
               setDeskripsi("");
               setGambar("");
+              setMode("keluhan");
               setSubmitted(false);
             }}
             className="px-5 py-2.5 bg-[#FFFFFF] text-xs font-black brutal-btn"
           >
-            Kirim Laporan Lainnya
+            {mode === "bayar"
+              ? "Kembali ke Halaman Kamar"
+              : "Kirim Laporan Lainnya"}
           </button>
         </div>
       </div>
@@ -153,6 +189,78 @@ function LaporKamarContent() {
           </div>
         </div>
 
+        {/* Status Tagihan Kamar */}
+        {info.jatuhTempoBerikutnya && (() => {
+          const today = new Date().toISOString().split("T")[0];
+          const isOverdue = info.jatuhTempoBerikutnya <= today;
+          const diffDays = Math.max(
+            0,
+            Math.floor(
+              (new Date(today).getTime() -
+                new Date(info.jatuhTempoBerikutnya).getTime()) /
+                (1000 * 60 * 60 * 24)
+            )
+          );
+          const tagihanNominal =
+            info.tipeSewa === "tahunan"
+              ? info.hargaTahunan || 0
+              : info.hargaBulanan || 0;
+          return (
+            <div
+              className={`brutal-card p-5 space-y-3 ${
+                isOverdue ? "bg-[#FFE5DD]" : "bg-[#E6FAF7]"
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <div>
+                  <span
+                    className={`text-[10px] font-mono font-black uppercase px-2.5 py-0.5 border border-[#18191F] rounded-full ${
+                      isOverdue
+                        ? "bg-[#F95A2C] text-[#FFFFFF]"
+                        : "bg-[#00C6AE] text-[#18191F]"
+                    }`}
+                  >
+                    {isOverdue
+                      ? diffDays > 0
+                        ? `Belum Bayar (Terlambat ${diffDays} hr)`
+                        : "Jatuh Tempo Hari Ini"
+                      : "Status Sewa: Aman / Lunas"}
+                  </span>
+                  <div className="text-xs font-bold mt-2">
+                    Jatuh Tempo: {info.jatuhTempoBerikutnya}
+                    {tagihanNominal > 0 && (
+                      <> • Tagihan: Rp {tagihanNominal.toLocaleString("id-ID")}</>
+                    )}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setMode(mode === "bayar" ? "keluhan" : "bayar")}
+                  className="px-3.5 py-2 bg-[#FFFFFF] text-xs font-black brutal-btn"
+                >
+                  {mode === "bayar"
+                    ? "Kembali ke Form Keluhan"
+                    : info.pendingProofImage
+                    ? "Upload Ulang Bukti Bayar"
+                    : "Upload Bukti Pembayaran"}
+                </button>
+              </div>
+              {info.pendingProofImage && (
+                <div className="pt-3 border-t-2 border-[#18191F] space-y-2">
+                  <div className="inline-flex items-center gap-1.5 text-xs font-black px-2.5 py-1 bg-[#00C6AE] border border-[#18191F] rounded-full">
+                    <IconCheck size={13} /> Bukti Bayar Sudah Diupload (Menunggu Cek Admin)
+                  </div>
+                  <img
+                    src={info.pendingProofImage}
+                    alt="Preview Bukti Bayar"
+                    className="w-full max-h-40 object-contain rounded-xl border-2 border-[#18191F] bg-[#FFFFFF]"
+                  />
+                </div>
+              )}
+            </div>
+          );
+        })()}
+
         {/* Preview Ketentuan & Tata Tertib Kos */}
         <div className="brutal-card p-5 bg-[#FFF4CC] space-y-3">
           <div className="flex items-center justify-between gap-2">
@@ -173,7 +281,13 @@ function LaporKamarContent() {
             </button>
           </div>
 
-          {showRules && (
+          {showRules && info.tataTertib && (
+            <div className="pt-3 border-t-2 border-[#18191F] text-xs font-semibold whitespace-pre-line leading-relaxed">
+              {info.tataTertib}
+            </div>
+          )}
+
+          {showRules && !info.tataTertib && (
             <ol className="list-decimal list-inside space-y-1.5 text-xs text-[#222222] pt-2 border-t-2 border-[#18191F]">
               <li>
                 Pembayaran sewa dilakukan maksimal pada tanggal jatuh tempo
@@ -199,7 +313,16 @@ function LaporKamarContent() {
         </div>
 
         <form onSubmit={handleSubmit} className="brutal-card p-6 space-y-4">
-          <div>
+          {mode === "bayar" && (
+            <div className="p-3 bg-[#FFF4CC] border-2 border-[#18191F] rounded-xl text-xs font-bold">
+              Silakan upload foto / screenshot bukti transfer pembayaran sewa
+              kamar. Admin akan memverifikasi dan memperpanjang masa sewa Anda.
+            </div>
+          )}
+
+          {mode === "keluhan" && (
+            <>
+              <div>
             <label className="block text-xs font-bold uppercase mb-1.5">
               Area Keluhan
             </label>
@@ -252,6 +375,8 @@ function LaporKamarContent() {
               className="w-full px-4 py-2.5 text-sm brutal-input"
             />
           </div>
+          </>
+          )}
 
           <div>
             <label className="block text-xs font-bold uppercase mb-1.5">

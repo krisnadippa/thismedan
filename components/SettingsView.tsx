@@ -17,6 +17,9 @@ export function SettingsView() {
   const [rem3, setRem3] = useState<number>(
     billingSettings?.reminderDays?.[2] ?? 10
   );
+  const [tataTertib, setTataTertib] = useState<string>(
+    billingSettings?.tataTertib ?? ""
+  );
   const [saved, setSaved] = useState(false);
 
   useEffect(() => {
@@ -25,6 +28,7 @@ export function SettingsView() {
       setRem1(billingSettings.reminderDays?.[0] ?? 1);
       setRem2(billingSettings.reminderDays?.[1] ?? 5);
       setRem3(billingSettings.reminderDays?.[2] ?? 10);
+      setTataTertib(billingSettings.tataTertib ?? "");
     }
   }, [billingSettings]);
 
@@ -38,6 +42,7 @@ export function SettingsView() {
     updateBillingSettings({
       dueDay: cleanDue,
       reminderDays: cleanReminders,
+      tataTertib: tataTertib.trim() || undefined,
     });
     setSaved(true);
     setTimeout(() => setSaved(false), 3000);
@@ -127,6 +132,22 @@ export function SettingsView() {
             Default: <strong>Tanggal 1, 5, dan 10</strong>. Cron Wablas akan
             mengirim pengingat ke penghuni yang belum lunas pada tanggal-tanggal
             tersebut jam 08:00 WIB.
+          </p>
+        </div>
+
+        <div className="pt-4 border-t-2 border-[#18191F]">
+          <label className="block text-xs font-black uppercase mb-1.5">
+            Tata Tertib &amp; Ketentuan Kos (Tampil di Link Pelaporan Kamar)
+          </label>
+          <textarea
+            rows={5}
+            value={tataTertib}
+            onChange={(e) => setTataTertib(e.target.value)}
+            placeholder="Contoh:&#10;1. Jam bertamu maksimal pukul 22.00 WIB&#10;2. Dilarang membawa tamu menginap tanpa izin admin&#10;3. Jaga kebersihan area bersama & buang sampah pada tempatnya"
+            className="w-full px-4 py-3 text-sm brutal-input resize-y"
+          />
+          <p className="text-[11px] text-[#555555] mt-1">
+            Isi tata tertib di sini agar otomatis tampil saat penghuni membuka link pelaporan masing-masing kamar.
           </p>
         </div>
 

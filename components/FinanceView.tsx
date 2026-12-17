@@ -86,6 +86,30 @@ export function FinanceView() {
   const [editingTxId, setEditingTxId] = useState<string | null>(null);
   const [confirmDeleteTx, setConfirmDeleteTx] =
     useState<FinanceTransaction | null>(null);
+  const [previewBuktiTx, setPreviewBuktiTx] =
+    useState<FinanceTransaction | null>(null);
+  const [loadingBukti, setLoadingBukti] = useState(false);
+
+  const handleOpenBukti = async (tx: FinanceTransaction) => {
+    setPreviewBuktiTx(tx);
+    if (tx.buktiBayar) return;
+    setLoadingBukti(true);
+    try {
+      const res = await fetch(`/api/media?type=bukti&id=${encodeURIComponent(tx.id)}`);
+      if (res.ok) {
+        const json = await res.json();
+        if (json.data) {
+          setPreviewBuktiTx((prev) =>
+            prev && prev.id === tx.id ? { ...prev, buktiBayar: json.data } : prev
+          );
+        }
+      }
+    } catch {
+      // Abaikan jika gagal
+    } finally {
+      setLoadingBukti(false);
+    }
+  };
 
   // Form
   const [txPropId, setTxPropId] = useState(properties[0]?.id ?? "");
@@ -1148,6 +1172,15 @@ export function FinanceView() {
                       </td>
                       <td className="p-3.5 text-right whitespace-nowrap">
                         <div className="inline-flex items-center gap-1.5">
+                          {(tx.buktiBayar || tx.hasBukti) && (
+                            <button
+                              type="button"
+                              onClick={() => handleOpenBukti(tx)}
+                              className="px-2.5 py-1 bg-[#00C6AE] text-[#FFFFFF] text-[11px] font-black brutal-btn"
+                            >
+                              Lihat Bukti
+                            </button>
+                          )}
                           <button
                             type="button"
                             onClick={() => openEditTx(tx)}
@@ -1172,6 +1205,78 @@ export function FinanceView() {
           </table>
         </div>
       </div>
+
+      {/* Modal Preview Bukti Pembayaran */}
+      {previewBuktiTx && (
+        <div
+          className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4"
+          onClick={() => setPreviewBuktiTx(null)}
+        >
+          <div
+            className="bg-[#FFF4F1] border-2 border-[#18191F] rounded-2xl shadow-[0px_6px_0px_#18191F] w-full max-w-lg p-5 space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <h3 className="text-lg font-black">Bukti Pembayaran</h3>
+                <p className="text-xs text-[#555555] font-semibold">
+                  {previewBuktiTx.tanggal} • {formatRupiah(previewBuktiTx.jumlah)}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPreviewBuktiTx(null)}
+                className="px-3 py-1.5 bg-[#FFFFFF] text-xs font-black brutal-btn"
+              >
+                Tutup
+              </button>
+            </div>
+            <div className="space-y-3 max-h-[70vh] overflow-y-auto pr-1">
+              {loadingBukti ? (
+                <div className="py-10 text-center text-xs font-bold text-[#555555]">
+                  Memuat foto bukti pembayaran...
+                </div>
+              ) : !previewBuktiTx.buktiBayar ? (
+                <div className="py-10 text-center text-xs font-bold text-[#555555]">
+                  Foto bukti pembayaran tidak ditemukan.
+                </div>
+              ) : (
+                (() => {
+                  const raw = previewBuktiTx.buktiBayar;
+                  let items: { label?: string; image: string }[] = [];
+                  if (raw.startsWith("[")) {
+                    try {
+                      const parsed = JSON.parse(raw);
+                      if (Array.isArray(parsed)) items = parsed;
+                    } catch {
+                      items = [{ image: raw }];
+                    }
+                  } else {
+                    items = [{ image: raw }];
+                  }
+                  return items.map((item, idx) => (
+                    <div
+                      key={idx}
+                      className="border-2 border-[#18191F] rounded-xl overflow-hidden bg-[#FFFFFF]"
+                    >
+                      {item.label && (
+                        <div className="px-3 py-1.5 bg-[#FFF4CC] border-b-2 border-[#18191F] text-xs font-black">
+                          Penghuni: {item.label}
+                        </div>
+                      )}
+                      <img
+                        src={item.image}
+                        alt={item.label || "Bukti Pembayaran"}
+                        className="w-full max-h-[55vh] object-contain"
+                      />
+                    </div>
+                  ));
+                })()
+              )}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Modal Konfirmasi Hapus Transaksi */}
       {confirmDeleteTx && (

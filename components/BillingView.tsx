@@ -54,7 +54,7 @@ function buildReminderWaUrl(
     `----------------------------\n\n` +
     `Mohon melakukan pembayaran dan kirimkan bukti transfer kepada admin:\n` +
     `*Admin:* ${adminName} (${adminPhone})\n\n` +
-    `Apabila terdapat kendala pada kamar atau fasilitas bersama, silakan sampaikan melalui link pelaporan resmi berikut:\n` +
+    `Jika sudah melakukan pembayaran, Anda dapat mengupload bukti bayar melalui link berikut. Apabila terdapat kendala pada kamar atau fasilitas bersama, silakan sampaikan juga melalui link resmi ini:\n` +
     `${laporUrl}\n\n` +
     `Terima kasih atas perhatiannya.\n` +
     `Salam hangat,\n` +
@@ -66,8 +66,15 @@ export function BillingView({
   searchQuery,
   initialFilterStatus = "all",
 }: BillingViewProps) {
-  const { properties, rooms, tenants, markTenantPaid, billingSettings } =
-    useStore();
+  const {
+    properties,
+    rooms,
+    tenants,
+    reports,
+    markTenantPaid,
+    updateReportStatus,
+    billingSettings,
+  } = useStore();
 
   const reminderDays = billingSettings?.reminderDays ?? [1, 5, 10];
   const todayDate = new Date().getDate();
@@ -78,6 +85,12 @@ export function BillingView({
   );
   const [sortBy, setSortBy] = useState<"due" | "newest" | "oldest">("due");
   const [renewTenant, setRenewTenant] = useState<Tenant | null>(null);
+  const [previewProof, setPreviewProof] = useState<{
+    nama: string;
+    kamar: string;
+    gambar: string;
+    catatan: string;
+  } | null>(null);
 
   // Kelompokkan penagihan per kamar (bukan per penghuni)
   const roomBillingList = rooms
@@ -457,24 +470,52 @@ export function BillingView({
                         </div>
                       </td>
                       <td className="p-3.5 text-right whitespace-nowrap">
-                        <button
-                          type="button"
-                          disabled={daysLeft > 0}
-                          onClick={() => setRenewTenant(primary)}
-                          title={
-                            daysLeft > 0
-                              ? "Belum memasuki tanggal jatuh tempo"
-                              : "Tandai lunas & perpanjang"
-                          }
-                          className={`px-3.5 py-1.5 text-xs font-black brutal-btn inline-flex items-center gap-1.5 whitespace-nowrap ${
-                            daysLeft > 0
-                              ? "bg-[#E5E5E5] text-[#888888] cursor-not-allowed opacity-70"
-                              : "bg-[#18191F] text-[#FFFFFF]"
-                          }`}
-                        >
-                          <IconCheck size={14} />{" "}
-                          {daysLeft > 0 ? "Belum Jatuh Tempo" : "Tandai Lunas"}
-                        </button>
+                        <div className="inline-flex items-center gap-1.5">
+                          {(() => {
+                            const proofReport = reports.find(
+                              (r) =>
+                                r.roomId === room.id &&
+                                r.kategori.includes("Pembayaran Sewa") &&
+                                r.status !== "Selesai" &&
+                                r.gambar
+                            );
+                            if (!proofReport?.gambar) return null;
+                            return (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setPreviewProof({
+                                    nama: primary.nama,
+                                    kamar: room.nomorKamar,
+                                    gambar: proofReport.gambar!,
+                                    catatan: proofReport.deskripsi,
+                                  })
+                                }
+                                className="px-3 py-1.5 bg-[#00C6AE] text-[#FFFFFF] text-xs font-black brutal-btn"
+                              >
+                                Lihat Bukti
+                              </button>
+                            );
+                          })()}
+                          <button
+                            type="button"
+                            disabled={daysLeft > 0}
+                            onClick={() => setRenewTenant(primary)}
+                            title={
+                              daysLeft > 0
+                                ? "Belum memasuki tanggal jatuh tempo"
+                                : "Tandai lunas & perpanjang"
+                            }
+                            className={`px-3.5 py-1.5 text-xs font-black brutal-btn inline-flex items-center gap-1.5 whitespace-nowrap ${
+                              daysLeft > 0
+                                ? "bg-[#E5E5E5] text-[#888888] cursor-not-allowed opacity-70"
+                                : "bg-[#18191F] text-[#FFFFFF]"
+                            }`}
+                          >
+                            <IconCheck size={14} />{" "}
+                            {daysLeft > 0 ? "Belum Jatuh Tempo" : "Tandai Lunas"}
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   );
@@ -485,22 +526,88 @@ export function BillingView({
         </div>
       </div>
 
-      {renewTenant && (
-        <RenewPaymentModal
-          tenant={renewTenant}
-          room={rooms.find((r) => r.id === renewTenant.roomId)}
-          onClose={() => setRenewTenant(null)}
-          onConfirm={(months, metode, tanggalBayar, buktiBayar) => {
-            markTenantPaid(
-              renewTenant.id,
+      {renewTenant && (() => {
+        const pendingProof = reports.find(
+          (r) =>
+            r.roomId === renewTenant.roomId &&
+            r.kategori.includes("Pembayaran Sewa") &&
+            r.status !== "Selesai"
+        );
+        return (
+          <RenewPaymentModal
+            tenant={renewTenant}
+            roomTenants={tenants.filter(
+              (t) => t.roomId === renewTenant.roomId
+            )}
+            room={rooms.find((r) => r.id === renewTenant.roomId)}
+            initialBuktiBayar={pendingProof?.gambar}
+            onClose={() => setRenewTenant(null)}
+            onConfirm={(
               months,
               metode,
               tanggalBayar,
-              buktiBayar
-            );
-            setRenewTenant(null);
-          }}
-        />
+              buktiBayar,
+              customAmount,
+              isPartial
+            ) => {
+              markTenantPaid(
+                renewTenant.id,
+                months,
+                metode,
+                tanggalBayar,
+                buktiBayar,
+                customAmount,
+                isPartial
+              );
+              if (pendingProof) {
+                updateReportStatus(pendingProof.id, "Selesai");
+              }
+              setRenewTenant(null);
+            }}
+          />
+        );
+      })()}
+
+      {previewProof && (
+        <div
+          className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4"
+          onClick={() => setPreviewProof(null)}
+        >
+          <div
+            className="bg-[#FFF4F1] border-2 border-[#18191F] rounded-2xl shadow-[0px_6px_0px_#18191F] w-full max-w-lg p-5 space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <h3 className="text-lg font-black">
+                  Bukti Bayar — Kamar {previewProof.kamar}
+                </h3>
+                <p className="text-xs text-[#555555] font-semibold">
+                  Penghuni: {previewProof.nama}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPreviewProof(null)}
+                className="px-3 py-1.5 bg-[#FFFFFF] text-xs font-black brutal-btn"
+              >
+                Tutup
+              </button>
+            </div>
+            {previewProof.catatan && (
+              <div className="p-3 bg-[#FFF4CC] border-2 border-[#18191F] rounded-xl text-xs font-bold">
+                {previewProof.catatan}
+              </div>
+            )}
+            <div className="border-2 border-[#18191F] rounded-xl overflow-hidden bg-[#FFFFFF]">
+              <img
+                src={previewProof.gambar}
+                alt="Bukti Pembayaran Penghuni"
+                className="w-full max-h-[65vh] object-contain"
+              />
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

@@ -24,10 +24,14 @@ export async function GET(
       SELECT
         r.id AS "roomId",
         r.nomor_kamar AS "nomorKamar",
+        r.harga_bulanan AS "hargaBulanan",
+        r.harga_tahunan AS "hargaTahunan",
         p.id AS "propertyId",
         p.nama AS "namaProperti",
         p.alamat AS "alamatProperti",
-        t.nama AS "namaPenghuni"
+        t.nama AS "namaPenghuni",
+        t.tipe_sewa AS "tipeSewa",
+        t.jatuh_tempo_berikutnya::text AS "jatuhTempoBerikutnya"
       FROM rooms r
       JOIN properties p ON p.id = r.property_id
       LEFT JOIN tenants t ON t.room_id = r.id
@@ -42,7 +46,34 @@ export async function GET(
       );
     }
 
-    return NextResponse.json(rows[0]);
+    let tataTertib: string | null = null;
+    try {
+      const settingsRows = await sql`
+        SELECT tata_tertib AS "tataTertib" FROM app_settings WHERE id = 'default' LIMIT 1
+      `;
+      tataTertib = settingsRows[0]?.tataTertib ?? null;
+    } catch {
+      // Abaikan jika kolom belum ada
+    }
+
+    let pendingProofImage: string | null = null;
+    try {
+      const proofRows = await sql`
+        SELECT gambar FROM tenant_reports
+        WHERE room_id = ${roomId}
+          AND kategori = 'Pembayaran Sewa'
+          AND status <> 'Selesai'
+          AND gambar IS NOT NULL
+          AND gambar <> ''
+        ORDER BY tanggal DESC
+        LIMIT 1
+      `;
+      pendingProofImage = proofRows[0]?.gambar ?? null;
+    } catch {
+      // Abaikan
+    }
+
+    return NextResponse.json({ ...rows[0], tataTertib, pendingProofImage });
   } catch (err) {
     return NextResponse.json(
       { error: err instanceof Error ? err.message : "Database error" },

@@ -35,6 +35,7 @@ export interface Tenant {
   jatuhTempoBerikutnya: string; // YYYY-MM-DD
   catatan: string;
   fotoKtp?: string;
+  hasKtp?: boolean;
 }
 
 export interface TenantReport {
@@ -58,11 +59,14 @@ export interface FinanceTransaction {
   kategori: string;
   deskripsi: string;
   jumlah: number;
+  buktiBayar?: string;
+  hasBukti?: boolean;
 }
 
 export interface BillingSettings {
   dueDay: number; // default 1
   reminderDays: number[]; // default [1, 5, 10]
+  tataTertib?: string;
 }
 
 export const FASILITAS_OPTIONS = [
