@@ -83,7 +83,7 @@ export function BillingView({
   const [filterStatus, setFilterStatus] = useState<"all" | "due" | "safe">(
     initialFilterStatus
   );
-  const [sortBy, setSortBy] = useState<"due" | "newest" | "oldest">("due");
+  const [sortBy, setSortBy] = useState<"room" | "due" | "newest" | "oldest">("room");
   const [renewTenant, setRenewTenant] = useState<Tenant | null>(null);
   const [previewProof, setPreviewProof] = useState<{
     nama: string;
@@ -126,12 +126,25 @@ export function BillingView({
       return matchProp && matchSearch && matchStatus;
     })
     .sort((a, b) => {
+      if (sortBy === "room") {
+        return a.room.nomorKamar.localeCompare(b.room.nomorKamar, "id", {
+          numeric: true,
+          sensitivity: "base",
+        });
+      }
       if (sortBy === "newest") return b.primary.id.localeCompare(a.primary.id);
       if (sortBy === "oldest") return a.primary.id.localeCompare(b.primary.id);
       return a.primary.jatuhTempoBerikutnya.localeCompare(
         b.primary.jatuhTempoBerikutnya
       );
     });
+
+  const groupedBilling = properties
+    .map((prop) => ({
+      prop,
+      items: roomBillingList.filter((item) => item.room.propertyId === prop.id),
+    }))
+    .filter((g) => g.items.length > 0);
 
   return (
     <div className="space-y-6">
@@ -147,10 +160,11 @@ export function BillingView({
           <select
             value={sortBy}
             onChange={(e) =>
-              setSortBy(e.target.value as "due" | "newest" | "oldest")
+              setSortBy(e.target.value as "room" | "due" | "newest" | "oldest")
             }
             className="px-3 py-2 text-xs font-bold brutal-input"
           >
+            <option value="room">Urut Nomor Kamar</option>
             <option value="due">Jatuh Tempo Terdekat</option>
             <option value="newest">Terbaru</option>
             <option value="oldest">Terlama</option>
@@ -380,8 +394,21 @@ export function BillingView({
                   </td>
                 </tr>
               ) : (
-                roomBillingList.map(({ room, primary, occupants }) => {
-                  const prop = properties.find((p) => p.id === room.propertyId);
+                groupedBilling.map(({ prop, items }) => (
+                  <React.Fragment key={prop.id}>
+                    <tr className="bg-[#FFF4CC] border-y-2 border-[#18191F]">
+                      <td colSpan={6} className="px-3.5 py-2">
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-black uppercase tracking-wider">
+                            {prop.nama}
+                          </span>
+                          <span className="text-[11px] font-mono font-bold text-[#555555]">
+                            {items.length} kamar
+                          </span>
+                        </div>
+                      </td>
+                    </tr>
+                    {items.map(({ room, primary, occupants }) => {
                   const tarif =
                     primary.tipeSewa === "bulanan"
                       ? room.hargaBulanan
@@ -519,7 +546,9 @@ export function BillingView({
                       </td>
                     </tr>
                   );
-                })
+                })}
+                  </React.Fragment>
+                ))
               )}
             </tbody>
           </table>
