@@ -55,6 +55,7 @@ export function RoomsView({
   } = useStore();
 
   const [filterProp, setFilterProp] = useState<string>(initialFilterProp);
+  const [filterStatus, setFilterStatus] = useState<"all" | "empty" | "occupied">("all");
   const [sortBy, setSortBy] = useState<"room" | "newest" | "oldest">("room");
   const [subView, setSubView] = useState<RoomSubView>("list");
   const [editingRoomId, setEditingRoomId] = useState<string | null>(null);
@@ -212,10 +213,17 @@ export function RoomsView({
   const filteredRooms = rooms
     .filter((r) => {
       const matchProp = filterProp === "all" || r.propertyId === filterProp;
+      const isOccupied = tenants.some((t) => t.roomId === r.id);
+      const matchStatus =
+        filterStatus === "all"
+          ? true
+          : filterStatus === "empty"
+          ? !isOccupied
+          : isOccupied;
       const matchSearch = r.nomorKamar
         .toLowerCase()
         .includes(searchQuery.toLowerCase());
-      return matchProp && matchSearch;
+      return matchProp && matchStatus && matchSearch;
     })
     .sort((a, b) => {
       if (sortBy === "newest") return b.id.localeCompare(a.id);
@@ -1113,6 +1121,17 @@ export function RoomsView({
                 {p.nama}
               </option>
             ))}
+          </select>
+          <select
+            value={filterStatus}
+            onChange={(e) =>
+              setFilterStatus(e.target.value as "all" | "empty" | "occupied")
+            }
+            className="px-3 py-2 text-xs font-bold brutal-input"
+          >
+            <option value="all">Semua Status</option>
+            <option value="empty">Kamar Kosong</option>
+            <option value="occupied">Sudah Terisi</option>
           </select>
           <select
             value={sortBy}

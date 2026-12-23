@@ -125,8 +125,9 @@ export function LandingPage() {
     "bulanan"
   );
   const [sortBy, setSortBy] = useState<"price-asc" | "price-desc" | "room">(
-    "price-asc"
+    "room"
   );
+  const [showAllRooms, setShowAllRooms] = useState(false);
   const [detailRoom, setDetailRoom] = useState<PublicAvailableRoom | null>(
     null
   );
@@ -173,9 +174,12 @@ export function LandingPage() {
   }, []);
 
   const filteredRooms = useMemo(() => {
-    const list = availableRooms.filter(
-      (r) => selectedBranch === "all" || r.propertyId === selectedBranch
-    );
+    const list = availableRooms.filter((r) => {
+      const matchBranch =
+        selectedBranch === "all" || r.propertyId === selectedBranch;
+      const matchAvail = showAllRooms ? true : r.tersedia;
+      return matchBranch && matchAvail;
+    });
 
     return [...list].sort((a, b) => {
       const priceA =
@@ -184,9 +188,12 @@ export function LandingPage() {
         billingMode === "bulanan" ? b.hargaBulanan : b.hargaTahunan;
       if (sortBy === "price-asc") return priceA - priceB;
       if (sortBy === "price-desc") return priceB - priceA;
-      return a.nomorKamar.localeCompare(b.nomorKamar);
+      return a.nomorKamar.localeCompare(b.nomorKamar, "id", {
+        numeric: true,
+        sensitivity: "base",
+      });
     });
-  }, [availableRooms, selectedBranch, billingMode, sortBy]);
+  }, [availableRooms, selectedBranch, billingMode, sortBy, showAllRooms]);
 
   const vacantRooms = useMemo(
     () => availableRooms.filter((r) => r.tersedia),
@@ -784,6 +791,20 @@ export function LandingPage() {
             </div>
 
             {/* Available Rooms Grid */}
+            <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+              <p className="text-xs font-mono font-bold text-[#555555]">
+                {showAllRooms
+                  ? `Menampilkan semua ${filteredRooms.length} kamar (termasuk yang terisi)`
+                  : `Menampilkan ${filteredRooms.length} kamar yang tersedia`}
+              </p>
+              <button
+                type="button"
+                onClick={() => setShowAllRooms((s) => !s)}
+                className="px-4 py-2 bg-[#FFFFFF] text-xs font-black brutal-btn"
+              >
+                {showAllRooms ? "Tampilkan Kamar Tersedia Saja" : "Lihat Semua Kamar"}
+              </button>
+            </div>
             {loading ? (
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                 {[1, 2, 3].map((n) => (
